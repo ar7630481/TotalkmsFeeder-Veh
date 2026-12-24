@@ -31,14 +31,165 @@ MCD_TYPES = {"MCD-FEEDER", "MCD-REGIONAL LH"}
 
 # Fallback RO -> Zone mapping if MCD_FromZone is missing for non-MCD trips
 RO_TO_ZONE_FALLBACK = {
-    "DELRO": "NORTH", "HRYRO": "NORTH", "HPJRO": "NORTH", "PNJRO": "NORTH",
-    "LKORO": "NORTH", "UPWRO": "NORTH", "RAJRO": "NORTH", "JMURO": "NORTH",
-    "MUMRO": "WEST", "MAHRO": "WEST", "AMDRO": "WEST", "GUJRO": "WEST",
-    "PNQRO": "WEST", "INDRO": "WEST", "MPJRO": "CENTRAL", "CGHRO": "CENTRAL",
-    "BLRRO": "SOUTH", "CHIRO": "SOUTH", "HYDRO": "SOUTH", "COKRO": "SOUTH",
-    "CBE RO": "SOUTH", "CBERO": "SOUTH", "VIZRO": "SOUTH",
-    "KOLRO": "EAST", "PATRO": "EAST", "BBSRO": "EAST", "GHYRO": "EAST",
+    "AMDRO": "WEST",
+    "BBSRO": "EAST",
+    "BHORO": "WEST",
+    "BLRRO": "SOUTH",
+    "CCURO": "EAST",
+    "CHIRO": "SOUTH",
+    "COKRO": "SOUTH",
+    "DELRO": "NORTH",
+    "GAURO": "EAST",
+    "HPJRO": "NORTH",
+    "HRYRO": "NORTH",
+    "HYDRO": "SOUTH",
+    "JPRRO": "NORTH",
+    "LKORO": "NORTH",
+    "MAHRO": "WEST",
+    "MUMRO": "WEST",
+    "NGPRO": "WEST",
+    "PATRO": "EAST",
+    "UPWRO": "NORTH",
 }
+
+DEFAULT_BRANCH_RO_ZONE = {
+    "ADIH": ("COKRO", "SOUTH"), "AGR1": ("LKORO", "NORTH"), "AGRH": ("LKORO", "NORTH"), "AGTLH": ("GAURO", "EAST"),
+    "AHNRH": ("MAHRO", "WEST"), "AJMH": ("JPRRO", "NORTH"), "AKLH": ("NGPRO", "WEST"), "ALGH": ("UPWRO", "NORTH"),
+    "ALPZB": ("COKRO", "SOUTH"), "ALWH": ("JPRRO", "NORTH"), "ALYH": ("COKRO", "SOUTH"), "AMBH": ("HRYRO", "NORTH"),
+    "AMDH": ("AMDRO", "WEST"), "AMDKKH": ("AMDRO", "WEST"), "AMDSAT": ("AMDRO", "WEST"), "AMVH": ("NGPRO", "WEST"),
+    "ANDH": ("AMDRO", "WEST"), "ANGH": ("BBSRO", "EAST"), "ANKH": ("AMDRO", "WEST"), "ASNH": ("CCURO", "EAST"),
+    "ASRH": ("HPJRO", "NORTH"), "ATLH": ("COKRO", "SOUTH"), "AZMB": ("LKORO", "NORTH"), "BAMB": ("BBSRO", "EAST"),
+    "BANDH": ("MUMRO", "WEST"), "BARAH": ("CCURO", "EAST"), "BBSH": ("BBSRO", "EAST"), "BDIH": ("HPJRO", "NORTH"),
+    "BDQH": ("AMDRO", "WEST"), "BDRKSF": ("BBSRO", "EAST"), "BEEDSF": ("MAHRO", "WEST"), "BEHH": ("JPRRO", "NORTH"),
+    "BGHB": ("HRYRO", "NORTH"), "BGHH": ("HRYRO", "NORTH"), "BGMH": ("BLRRO", "SOUTH"), "BGPSF": ("PATRO", "EAST"),
+    "BHIWSF1": ("HRYRO", "NORTH"), "BHLH": ("JPRRO", "NORTH"), "BHOH": ("BHORO", "WEST"), "BHRSFH": ("PATRO", "EAST"),
+    "BKLH": ("AMDRO", "WEST"), "BKNH": ("JPRRO", "NORTH"), "BLPSF": ("CCURO", "EAST"), "BLR110": ("BLRRO", "SOUTH"),
+    "BLR111": ("BLRRO", "SOUTH"), "BLR136": ("BLRRO", "SOUTH"), "BLR202": ("BLRRO", "SOUTH"), "BLR230": ("BLRRO", "SOUTH"),
+    "BLRDH": ("BLRRO", "SOUTH"), "BLREH": ("BLRRO", "SOUTH"), "BLRH": ("BLRRO", "SOUTH"), "BLRHBR": ("BLRRO", "SOUTH"),
+    "BLRNK": ("BLRRO", "SOUTH"), "BLRPYH": ("BLRRO", "SOUTH"), "BLRSH": ("BLRRO", "SOUTH"), "BLRYNK": ("BLRRO", "SOUTH"),
+    "BLSPH": ("HPJRO", "NORTH"), "BLSRB": ("BBSRO", "EAST"), "BLYH": ("UPWRO", "NORTH"), "BMLH": ("DELRO", "NORTH"),
+    "BMTH": ("MAHRO", "WEST"), "BNSHH": ("JPRRO", "NORTH"), "BOKH": ("PATRO", "EAST"), "BRGH": ("JPRRO", "NORTH"),
+    "BRMSF1": ("CCURO", "EAST"), "BSTSF": ("LKORO", "NORTH"), "BTDH": ("HPJRO", "NORTH"), "BVNRH": ("AMDRO", "WEST"),
+    "BWDH": ("JPRRO", "NORTH"), "BWNB": ("CCURO", "EAST"), "BWNDH": ("MUMRO", "WEST"), "BWNDLH": ("MUMRO", "WEST"),
+    "CCUD": ("CCURO", "EAST"), "CCUDUNH": ("CCURO", "EAST"), "CCUGAH": ("CCURO", "EAST"), "CCUH": ("CCURO", "EAST"),
+    "CCUHZH": ("CCURO", "EAST"), "CCUSH": ("CCURO", "EAST"), "CCUTLH": ("CCURO", "EAST"), "CGSRSF": ("GAURO", "EAST"),
+    "CHIAMB": ("CHIRO", "SOUTH"), "CHIGUIV": ("CHIRO", "SOUTH"), "CHIH": ("CHIRO", "SOUTH"), "CHIKH": ("CHIRO", "SOUTH"),
+    "CHIPAR": ("CHIRO", "SOUTH"), "CHIPRG": ("CHIRO", "SOUTH"), "CHITHA": ("CHIRO", "SOUTH"), "CHITL": ("CHIRO", "SOUTH"),
+    "CJBCB": ("CHIRO", "SOUTH"), "CJBH": ("CHIRO", "SOUTH"), "CLTH": ("COKRO", "SOUTH"), "COKAP": ("COKRO", "SOUTH"),
+    "COKH": ("COKRO", "SOUTH"), "COKSF1": ("COKRO", "SOUTH"), "CPNH": ("MAHRO", "WEST"), "CTKH": ("BBSRO", "EAST"),
+    "DDNS": ("UPWRO", "NORTH"), "DDNSQH": ("UPWRO", "NORTH"), "DELAP": ("DELRO", "NORTH"), "DELAPH": ("DELRO", "NORTH"),
+    "DELCPH": ("DELRO", "NORTH"), "DELDGP": ("DELRO", "NORTH"), "DELGTK": ("DELRO", "NORTH"), "DELHO": ("DELRO", "NORTH"),
+    "DELJPH": ("DELRO", "NORTH"), "DELJWNH": ("DELRO", "NORTH"), "DELKAM": ("DELRO", "NORTH"), "DELNJH": ("DELRO", "NORTH"),
+    "DELNRNB": ("DELRO", "NORTH"), "DELOKH": ("DELRO", "NORTH"), "DELPG": ("DELRO", "NORTH"), "DELPV": ("DELRO", "NORTH"),
+    "DELRITH": ("DELRO", "NORTH"), "DELSDH": ("DELRO", "NORTH"), "DELSVN": ("DELRO", "NORTH"), "DELTYH": ("DELRO", "NORTH"),
+    "DELVKH": ("DELRO", "NORTH"), "DGLH": ("CHIRO", "SOUTH"), "DGPS": ("CCURO", "EAST"), "DHULE": ("MAHRO", "WEST"),
+    "DNBH": ("PATRO", "EAST"), "DVEH": ("BLRRO", "SOUTH"), "ECILSF": ("HYDRO", "SOUTH"), "ERDH": ("CHIRO", "SOUTH"),
+    "FBDH": ("DELRO", "NORTH"), "FIZSF": ("LKORO", "NORTH"), "FZBH": ("LKORO", "NORTH"), "GAH": ("PATRO", "EAST"),
+    "GAUH": ("GAURO", "EAST"), "GCBLB": ("HYDRO", "SOUTH"), "GDMH": ("AMDRO", "WEST"), "GGNH": ("DELRO", "NORTH"),
+    "GGNRCH": ("DELRO", "NORTH"), "GKPB": ("LKORO", "NORTH"), "GNDSF": ("LKORO", "NORTH"), "GNRH": ("AMDRO", "WEST"),
+    "GNTRS": ("HYDRO", "SOUTH"), "GOAH": ("MAHRO", "WEST"), "GOAMAR": ("MAHRO", "WEST"), "GWLH": ("BHORO", "WEST"),
+    "GZBH": ("UPWRO", "NORTH"), "HALDH": ("UPWRO", "NORTH"), "HBLH": ("BLRRO", "SOUTH"), "HGLDNH": ("CCURO", "EAST"),
+    "HGLH": ("CCURO", "EAST"), "HLDH": ("CCURO", "EAST"), "HMPS": ("HPJRO", "NORTH"), "HOSURH": ("BLRRO", "SOUTH"),
+    "HOWDG": ("CCURO", "EAST"), "HOWH": ("CCURO", "EAST"), "HRDH": ("UPWRO", "NORTH"), "HSNH": ("BLRRO", "SOUTH"),
+    "HSRH": ("HRYRO", "NORTH"), "HYDB": ("HYDRO", "SOUTH"), "HYDBPH": ("HYDRO", "SOUTH"), "HYDH": ("HYDRO", "SOUTH"),
+    "HYDHD": ("HYDRO", "SOUTH"), "HYDHV": ("HYDRO", "SOUTH"), "HYDM": ("HYDRO", "SOUTH"), "HYDP": ("HYDRO", "SOUTH"),
+    "HYDS": ("HYDRO", "SOUTH"), "HZBH": ("PATRO", "EAST"), "HZPH": ("PATRO", "EAST"), "INDH": ("BHORO", "WEST"),
+    "IXCH": ("HPJRO", "NORTH"), "IXD1": ("LKORO", "NORTH"), "IXJH": ("HPJRO", "NORTH"), "IXMH": ("CHIRO", "SOUTH"),
+    "IXUH": ("MAHRO", "WEST"), "IXUWAL": ("MAHRO", "WEST"), "JALGH": ("MAHRO", "WEST"), "JALNAH": ("MAHRO", "WEST"),
+    "JBLH": ("BHORO", "WEST"), "JDPH": ("JPRRO", "NORTH"), "JHSH": ("UPWRO", "NORTH"), "JJPRH": ("BBSRO", "EAST"),
+    "JLRH": ("HPJRO", "NORTH"), "JNDSF1": ("HRYRO", "NORTH"), "JNRH": ("AMDRO", "WEST"), "JPRBPH": ("JPRRO", "NORTH"),
+    "JPRH": ("JPRRO", "NORTH"), "JSRH": ("PATRO", "EAST"), "KARADH": ("MAHRO", "WEST"), "KASH": ("UPWRO", "NORTH"),
+    "KBMH": ("CHIRO", "SOUTH"), "KGPRH": ("CCURO", "EAST"), "KHDH": ("COKRO", "SOUTH"), "KHPH": ("MUMRO", "WEST"),
+    "KHSH": ("MAHRO", "WEST"), "KLCHRH": ("COKRO", "SOUTH"), "KLKH": ("HPJRO", "NORTH"), "KLMH": ("COKRO", "SOUTH"),
+    "KLPH": ("MAHRO", "WEST"), "KLPTAH": ("COKRO", "SOUTH"), "KNDLH": ("MAHRO", "WEST"), "KNDRSF": ("HYDRO", "SOUTH"),
+    "KNLH": ("HRYRO", "NORTH"), "KNP1": ("LKORO", "NORTH"), "KNPKNB": ("LKORO", "NORTH"), "KNPLYH": ("COKRO", "SOUTH"),
+    "KNRH": ("COKRO", "SOUTH"), "KOTH": ("JPRRO", "NORTH"), "KOTTH": ("COKRO", "SOUTH"), "KRMNB": ("HYDRO", "SOUTH"),
+    "KRNB": ("CCURO", "EAST"), "KRNLB": ("HYDRO", "SOUTH"), "KSDH": ("COKRO", "SOUTH"), "KTKLH": ("COKRO", "SOUTH"),
+    "KTKRAH": ("COKRO", "SOUTH"), "KTMGM": ("COKRO", "SOUTH"), "KTPNAH": ("COKRO", "SOUTH"), "KYKLMH": ("COKRO", "SOUTH"),
+    "LDHH": ("HPJRO", "NORTH"), "LKOCB": ("LKORO", "NORTH"), "LKOH": ("LKORO", "NORTH"), "LKOTP1": ("LKORO", "NORTH"),
+    "LLGNB": ("GAURO", "EAST"), "LTRH": ("MAHRO", "WEST"), "MBDH": ("UPWRO", "NORTH"), "MCDH": ("CCURO", "EAST"),
+    "MDCLB": ("HYDRO", "SOUTH"), "MHLH": ("HPJRO", "NORTH"), "MLDS": ("CCURO", "EAST"), "MLRH": ("BLRRO", "SOUTH"),
+    "MNSRH": ("DELRO", "NORTH"), "MRTAS": ("UPWRO", "NORTH"), "MRTH": ("UPWRO", "NORTH"), "MSNH": ("AMDRO", "WEST"),
+    "MTHB": ("LKORO", "NORTH"), "MTHRH": ("PATRO", "EAST"), "MUMANDH": ("MUMRO", "WEST"), "MUMBSH": ("MUMRO", "WEST"),
+    "MUMCHE": ("MUMRO", "WEST"), "MUMDAH": ("MUMRO", "WEST"), "MUMFORT": ("MUMRO", "WEST"), "MUMGE": ("MUMRO", "WEST"),
+    "MUMGTK": ("MUMRO", "WEST"), "MUMH": ("MUMRO", "WEST"), "MUMLWP": ("MUMRO", "WEST"), "MUMMIDC": ("MUMRO", "WEST"),
+    "MUMMLD": ("MUMRO", "WEST"), "MUMSPD": ("MUMRO", "WEST"), "MUMTCS": ("MUMRO", "WEST"), "MVTPAH": ("COKRO", "SOUTH"),
+    "MVTSF": ("COKRO", "SOUTH"), "MYSH": ("BLRRO", "SOUTH"), "MZNH": ("UPWRO", "NORTH"), "MZPH": ("PATRO", "EAST"),
+    "NDAGR": ("DELRO", "NORTH"), "NDAH": ("DELRO", "NORTH"), "NDAPH2": ("DELRO", "NORTH"), "NDDH": ("MAHRO", "WEST"),
+    "NGPH": ("NGPRO", "WEST"), "NGPLAVA": ("NGPRO", "WEST"), "NGPSAD": ("NGPRO", "WEST"), "NGPWDI": ("NGPRO", "WEST"),
+    "NGRCH": ("CHIRO", "SOUTH"), "NSKH": ("MAHRO", "WEST"), "PALISF": ("JPRRO", "NORTH"), "PATBCH": ("PATRO", "EAST"),
+    "PATCH": ("PATRO", "EAST"), "PATH": ("PATRO", "EAST"), "PATKBO": ("PATRO", "EAST"), "PATKP": ("PATRO", "EAST"),
+    "PATROB": ("PATRO", "EAST"), "PDYH": ("CHIRO", "SOUTH"), "PHGH": ("HPJRO", "NORTH"), "PKDH": ("COKRO", "SOUTH"),
+    "PKLH": ("HPJRO", "NORTH"), "PNPH": ("HRYRO", "NORTH"), "PNQ72": ("MAHRO", "WEST"), "PNQBH": ("MAHRO", "WEST"),
+    "PNQCH": ("MAHRO", "WEST"), "PNQFG": ("MAHRO", "WEST"), "PNQH": ("MAHRO", "WEST"), "PNQHWH": ("MAHRO", "WEST"),
+    "PNQJH": ("MAHRO", "WEST"), "PNQKK": ("MAHRO", "WEST"), "PNQLH": ("MAHRO", "WEST"), "PNQMCR": ("MAHRO", "WEST"),
+    "PNQNH": ("MAHRO", "WEST"), "PNQP41": ("MAHRO", "WEST"), "PNQP42": ("MAHRO", "WEST"), "PNQP57": ("MAHRO", "WEST"),
+    "PNQPB": ("MAHRO", "WEST"), "PNQRJNH": ("MAHRO", "WEST"), "PNQSH": ("MAHRO", "WEST"), "PNQWH": ("MAHRO", "WEST"),
+    "PNVLH": ("MUMRO", "WEST"), "PRBNH": ("MAHRO", "WEST"), "PRDSSF": ("HYDRO", "SOUTH"), "PRNA": ("PATRO", "EAST"),
+    "PRRH": ("CHIRO", "SOUTH"), "PTAH": ("COKRO", "SOUTH"), "PTMB": ("BHORO", "WEST"), "PTQH": ("HPJRO", "NORTH"),
+    "PWNH": ("HPJRO", "NORTH"), "PYNRH": ("COKRO", "SOUTH"), "RAIH": ("BHORO", "WEST"), "RBL1": ("LKORO", "NORTH"),
+    "RJPH": ("HPJRO", "NORTH"), "RKLS": ("BBSRO", "EAST"), "RKSH": ("UPWRO", "NORTH"), "RKTH": ("AMDRO", "WEST"),
+    "RNC1": ("PATRO", "EAST"), "RRKH": ("UPWRO", "NORTH"), "RTQH": ("HRYRO", "NORTH"), "RUDH": ("UPWRO", "NORTH"),
+    "RWRH": ("HRYRO", "NORTH"), "RYGH": ("BBSRO", "EAST"), "SBDH": ("UPWRO", "NORTH"), "SGLH": ("MAHRO", "WEST"),
+    "SGNSF": ("JPRRO", "NORTH"), "SHNRH": ("COKRO", "SOUTH"), "SIKRH": ("JPRRO", "NORTH"), "SILSF": ("AMDRO", "WEST"),
+    "SJPB": ("LKORO", "NORTH"), "SKPB": ("PATRO", "EAST"), "SLGH": ("CCURO", "EAST"), "SLMH": ("CHIRO", "SOUTH"),
+    "SLPSF": ("LKORO", "NORTH"), "SMLH": ("HPJRO", "NORTH"), "SMPHB": ("PATRO", "EAST"), "SNP2": ("HRYRO", "NORTH"),
+    "SNPH": ("HRYRO", "NORTH"), "SNTPH": ("CCURO", "EAST"), "SODH": ("CCURO", "EAST"), "SOLH": ("MAHRO", "WEST"),
+    "SREH": ("UPWRO", "NORTH"), "SRPH": ("CHIRO", "SOUTH"), "SRTH": ("AMDRO", "WEST"), "SSBD": ("HYDRO", "SOUTH"),
+    "STMH": ("PATRO", "EAST"), "STRAH": ("MAHRO", "WEST"), "SXRS": ("HPJRO", "NORTH"), "SXRSH": ("HPJRO", "NORTH"),
+    "TDPAH": ("COKRO", "SOUTH"), "TDPCH": ("COKRO", "SOUTH"), "THRH": ("COKRO", "SOUTH"), "TLYH": ("COKRO", "SOUTH"),
+    "TNQH": ("MUMRO", "WEST"), "TNQKLY": ("MUMRO", "WEST"), "TRPH1": ("CHIRO", "SOUTH"), "TRVH": ("COKRO", "SOUTH"),
+    "TRYH": ("CHIRO", "SOUTH"), "TVLAH": ("COKRO", "SOUTH"), "TVLH": ("CHIRO", "SOUTH"), "UDPH": ("JPRRO", "NORTH"),
+    "UDPIH": ("BLRRO", "SOUTH"), "VASAIH": ("MUMRO", "WEST"), "VASAOH": ("MUMRO", "WEST"), "VJAGN": ("HYDRO", "SOUTH"),
+    "VJAH": ("HYDRO", "SOUTH"), "VLRS": ("CHIRO", "SOUTH"), "VNS1": ("LKORO", "NORTH"), "VNSTPT": ("LKORO", "NORTH"),
+    "VPIH": ("AMDRO", "WEST"), "VPMH": ("CHIRO", "SOUTH"), "VTZH": ("HYDRO", "SOUTH"), "WALISP": ("MAHRO", "WEST"),
+    "WRGH": ("HYDRO", "SOUTH"), "YNRH": ("HRYRO", "NORTH"), "YVMSF": ("NGPRO", "WEST"), "ZKPH": ("HPJRO", "NORTH"),
+    "ZRASF": ("COKRO", "SOUTH"),
+}
+
+BHORO_BRANCHES = {"BHOH", "GWLH", "INDH", "JBLH", "PTMB", "RAIH"}
+
+
+@st.cache_data(show_spinner=False)
+def load_ro_branch_master_cached(file_bytes=None, file_path=None):
+    """
+    Loads Ro & Branch list (.xlsx/.csv) or falls back to built-in 365-branch master.
+    Drops GRAND TOTAL row and strictly forces BHORO + all its branches to WEST.
+    """
+    branch_map = dict(DEFAULT_BRANCH_RO_ZONE)
+    ro_zone_map = dict(RO_TO_ZONE_FALLBACK)
+
+    if file_bytes is not None or file_path is not None:
+        try:
+            df = pd.read_excel(io.BytesIO(file_bytes)) if file_bytes is not None else pd.read_excel(file_path)
+            cols = list(df.columns)
+            c_zone = _find_col(cols, ["Zone", "Origin Zone"])
+            c_ro = _find_col(cols, ["RPTRO", "RO", "OPSROCode", "Origin RO"])
+            c_br = _find_col(cols, ["RPTBranchcode", "BranchCode", "Branch Code", "OfficeCode"])
+            if c_zone and c_ro and c_br:
+                for _, r in df.iterrows():
+                    z = str(r[c_zone]).strip().upper()
+                    ro = str(r[c_ro]).strip().upper()
+                    br = str(r[c_br]).strip().upper()
+                    if not br or br in {"NAN", "NONE"} or not ro or ro in {"NAN", "NONE"} or z == "GRAND TOTAL":
+                        continue
+                    # Strict override: BHORO and all its branches ALWAYS in WEST
+                    if ro == "BHORO" or br in BHORO_BRANCHES:
+                        ro = "BHORO"
+                        z = "WEST"
+                    branch_map[br] = (ro, z)
+                    ro_zone_map[ro] = z
+        except Exception:
+            pass
+
+    # Final hard guarantee for BHORO -> WEST
+    ro_zone_map["BHORO"] = "WEST"
+    for br in list(branch_map.keys()):
+        if branch_map[br][0] == "BHORO" or br in BHORO_BRANCHES:
+            branch_map[br] = ("BHORO", "WEST")
+
+    return branch_map, ro_zone_map
+
 
 
 # =========================================================
@@ -613,16 +764,27 @@ def enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df):
     return df, matched_count, mcd_rows_total
 
 
-def attach_route_kms(df, office_map, route_km_map, route_mapped_map):
+def attach_route_kms(df, office_map, branch_map, ro_zone_map, route_km_map, route_mapped_map):
     df = df.copy()
-    # Fill missing RO and Zone from OfficeMaster
+    # 1. Exact Branch -> RO & Zone from Ro & Branch Master (highest priority)
+    bm_ro = df["Origin_Branch"].map(lambda x: branch_map.get(x, ("", ""))[0])
+    bm_zone = df["Origin_Branch"].map(lambda x: branch_map.get(x, ("", ""))[1])
+
+    # Fallback RO from MCD / Raw / OfficeMaster
     om_ro = df["Origin_Branch"].map(lambda x: office_map.get(x, {}).get("ro", ""))
+    df["Origin_RO"] = np.where(bm_ro.ne(""), bm_ro, df["Origin_RO"])
     df["Origin_RO"] = np.where(df["Origin_RO"].eq(""), om_ro, df["Origin_RO"])
     df["Origin_RO"] = np.where(df["Origin_RO"].eq(""), "UNMAPPED", df["Origin_RO"])
 
-    om_zone = df["Origin_RO"].map(lambda x: RO_TO_ZONE_FALLBACK.get(x, ""))
-    df["Zone"] = np.where(df["Zone"].eq(""), om_zone, df["Zone"])
+    # Zone from Ro & Branch Master -> RO map -> Raw/MCD
+    ro_z = df["Origin_RO"].map(lambda x: ro_zone_map.get(x, ""))
+    df["Zone"] = np.where(bm_zone.ne(""), bm_zone, np.where(ro_z.ne(""), ro_z, df["Zone"]))
     df["Zone"] = np.where(df["Zone"].eq(""), "UNMAPPED", df["Zone"])
+
+    # Strict Business Rule: BHORO and all its branches ALWAYS belong to WEST (overrides CENTRAL/NORTH)
+    is_bhoro = df["Origin_RO"].eq("BHORO") | df["Origin_Branch"].isin(BHORO_BRANCHES)
+    df["Origin_RO"] = np.where(is_bhoro, "BHORO", df["Origin_RO"])
+    df["Zone"] = np.where(is_bhoro, "WEST", df["Zone"])
 
     df["Trip_KM"] = df["Route_Str"].map(route_km_map).fillna(0.0)
     df["KM_Mapped"] = df["Route_Str"].map(route_mapped_map).fillna(False).astype(int)
@@ -1195,6 +1357,7 @@ with st.sidebar:
     )
     default_office = "OfficeMaster.xlsx" if os.path.exists("OfficeMaster.xlsx") else None
     office_file = st.file_uploader("OfficeMaster.xlsx", type=["xlsx", "xls"])
+    ro_branch_file = st.file_uploader("Optional: Ro & Branch list (.xlsx — Built-in Included)", type=["xlsx", "xls"])
     cache_file = st.file_uploader("Optional: route_distance_cache.json", type=["json"])
 
     st.divider()
@@ -1217,7 +1380,15 @@ else:
     st.warning("Upload OfficeMaster.xlsx from the left sidebar (or keep it in your repo folder).")
     st.stop()
 
-st.sidebar.success(f"Offices Loaded: {len(office_map)} | Coord Fixes: {len(office_audit_df)}")
+default_rb = next((p for p in ["Ro & Branch list (1).xlsx", "Ro & Branch list.xlsx"] if os.path.exists(p)), None)
+if ro_branch_file is not None:
+    branch_map, ro_zone_map = load_ro_branch_master_cached(ro_branch_file.getvalue(), None)
+elif default_rb:
+    branch_map, ro_zone_map = load_ro_branch_master_cached(None, default_rb)
+else:
+    branch_map, ro_zone_map = load_ro_branch_master_cached(None, None)
+
+st.sidebar.success(f"Offices: {len(office_map)} | RO-Branch Master: {len(branch_map)} (BHORO -> WEST)")
 
 if not data_files:
     st.info("Sidebar se **ContractVehicle_DetailReport** (Excel/CSV/ZIP) aur **MCD Data** (4 months Excel/ZIP) upload karo.")
@@ -1307,7 +1478,7 @@ if st.button("Run Report & Calculate Road KMs", type="primary") or (
         )
         pbar.empty()
 
-        trips_df = attach_route_kms(enriched_df, office_map, route_km_map, route_mapped_map)
+        trips_df = attach_route_kms(enriched_df, office_map, branch_map, ro_zone_map, route_km_map, route_mapped_map)
         st.session_state["trips_df"] = trips_df
         st.session_state["route_audit_df"] = route_audit_df
         st.session_state["updated_cache"] = updated_cache
