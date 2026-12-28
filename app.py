@@ -756,7 +756,7 @@ def auto_detect_schema(df, mcd_lookup_df=None):
 
 def enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df):
     type_clean = normalize_type_series(raw_df[col_map["type"]])
-    dt = pd.to_datetime(raw_df[col_map["date"]], errors="coerce")
+    dt = pd.to_datetime(raw_df[col_map["date"]], errors="coerce", dayfirst=True)
     veh = raw_df[col_map["vehicle"]].astype(str).str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
 
     mask = type_clean.isin(TARGET_TYPES) & dt.notna() & (veh != "")
@@ -802,7 +802,7 @@ def enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df):
         df["Origin_Branch"] = np.where(df["MCD_Branch"].fillna("").ne(""), df["MCD_Branch"].fillna(""), df["Raw_Origin"])
         df["Origin_RO"] = np.where(df["MCD_RO"].fillna("").ne(""), df["MCD_RO"].fillna(""), df["Raw_RO"])
         df["Zone"] = np.where(df["MCD_Zone"].fillna("").ne(""), df["MCD_Zone"].fillna(""), df["Raw_Zone"])
-        df.drop(columns=["MasterCDNo_Key", "MCD_Route", "MCD_RouteCode", "MCD_Zone", "MCD_RO", "MCD_Branch"], inplace=True, errors="ignore")
+        df = df.drop(columns=["MasterCDNo_Key", "MCD_Route", "MCD_RouteCode", "MCD_Zone", "MCD_RO", "MCD_Branch"], errors="ignore")
     else:
         df["Route_Str"], df["Route_Code"] = df["Raw_Route"], df["Raw_RouteCode"]
         df["Origin_Branch"], df["Origin_RO"], df["Zone"] = df["Raw_Origin"], df["Raw_RO"], df["Raw_Zone"]
@@ -833,7 +833,7 @@ def attach_route_kms(df, office_map, branch_map, ro_zone_map, route_km_map, rout
     df["Zone"] = np.where(is_bhoro, "WEST", df["Zone"])
 
     df["Trip_KM"] = df["Route_Str"].map(route_km_map).fillna(0.0)
-    df["KM_Mapped"] = df["Route_Str"].map(route_mapped_map).fillna(False).astype(int)
+    df["KM_Mapped"] = df["Route_Str"].map(route_mapped_map).eq(True).astype(int)
     df["MCD_KM"] = np.where(df["Type_Clean"].isin(MCD_TYPES), df["Trip_KM"], 0.0)
     df["OFD_KM"] = np.where(df["Type_Clean"] == "OFD", df["Trip_KM"], 0.0)
     df["PICKUP_KM"] = np.where(df["Type_Clean"] == "PICKUP", df["Trip_KM"], 0.0)
@@ -860,12 +860,12 @@ def _agg_summary_group(day_df, group_cols, extra_first=None, sort_by="Total_Cost
             agg_dict[k] = "first"
 
     g = day_df.groupby(group_cols, as_index=False).agg(agg_dict)
-    g.rename(columns={
+    g = g.rename(columns={
         "Vehicle_No": "Vehicles",
         "Date": "Working_Days",
         "Day_Trips": "Total_Trips",
         "Day_Cost": "Total_Cost",
-    }, inplace=True)
+    })
 
     g["Avg_KM_Per_Day"] = np.where(g["Working_Days"] > 0, g["Total_KMs"] / g["Working_Days"], 0.0).round(1)
     g["Cost_Per_KM"] = np.where(g["Total_KMs"] > 0, g["Total_Cost"] / g["Total_KMs"], 0.0).round(2)
@@ -1057,7 +1057,7 @@ def build_feeder_report(
     for m in ordered_months:
         col_name = f"{m}_KMs"
         if m in m_piv.columns:
-            m_piv.rename(columns={m: col_name}, inplace=True)
+            m_piv = m_piv.rename(columns={m: col_name})
             month_km_cols.append(col_name)
     m_piv = m_piv[month_km_cols].reset_index()
     veh_df = veh_df.merge(m_piv, on="Vehicle_No", how="left")
@@ -1486,7 +1486,7 @@ def render_story_section(sdf, tab_label, low_km_limit):
     with b2:
         st.caption("Top 5 Highest Running Vehicles (Total KMs)")
         top5 = sdf.nlargest(5, "Total_KMs")[["Vehicle_No", "Origin_RO", "Working_Days", "Unique_Routes_Count", "Total_KMs", "Avg_KM_Per_Day"]]
-        st.dataframe(top5, use_container_width=True, hide_index=True, height=200)
+        st.dataframe(top5, width="stretch", hide_index=True, height=200)
 
 
 def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
@@ -1511,18 +1511,18 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
         if not v_uniq.empty:
             v_uniq_show = v_uniq.copy()
             v_uniq_show["KM_Share_%"] = np.where(tot_km > 0, (v_uniq_show["Total_KM"] / tot_km * 100).round(1), 0.0)
-            st.dataframe(v_uniq_show, use_container_width=True, hide_index=True)
+            st.dataframe(v_uniq_show, width="stretch", hide_index=True)
         else:
             st.info("No mapped routes found for this vehicle.")
     with t2:
         day_cols = ["Date", "Day_Trips", "Total_KMs", "Day_Cost", "Routes_Run", "Types_Used"]
         if veh_row.get("Category") != "Only MCD":
             day_cols += ["MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs"]
-        st.dataframe(v_days[day_cols], use_container_width=True, hide_index=True)
+        st.dataframe(v_days[day_cols], width="stretch", hide_index=True)
     with t3:
         st.dataframe(
             v_trips[["Date", "Route_Str", "Trip_KM", "Type_Clean", "Contract_Type", "Raw_Cost", "Ref_Key", "Route_Code", "Vendor_Name"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1601,7 +1601,7 @@ def render_live_distance_calculator(office_map, provider="osrm", google_api_key=
         if compare_pin and tot_pin_km > 0:
             m2.metric("Pincode-to-Pincode KM", f"{tot_pin_km:,.2f} km")
             m3.metric("Difference (Hub vs Pincode)", f"{tot_km - tot_pin_km:+.2f} km")
-        st.dataframe(pd.DataFrame(legs), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(legs), width="stretch", hide_index=True)
 
 
 # =========================================================
@@ -1851,16 +1851,16 @@ def main():
         st.subheader("Ready-to-Send Summary (Copy for Mail / WhatsApp)")
         st.code(generate_summary_text(all_veh_df, cat_summary_df, zone_df, month_df, selected_months, cpk_limit, util_limit, low_km_limit), language=None)
         st.subheader("1. Category-wise Summary")
-        st.dataframe(add_top_grand_total_row(cat_summary_df, "GRAND TOTAL"), use_container_width=True, hide_index=True)
+        st.dataframe(add_top_grand_total_row(cat_summary_df, "GRAND TOTAL"), width="stretch", hide_index=True)
         c_l, c_r = st.columns(2)
         with c_l:
             st.subheader("2. Zone-wise Summary")
-            st.dataframe(add_top_grand_total_row(zone_df, "GRAND TOTAL"), use_container_width=True, hide_index=True, height=250)
+            st.dataframe(add_top_grand_total_row(zone_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=250)
             st.subheader("3. RO-wise Summary")
-            st.dataframe(add_top_grand_total_row(ro_df, "GRAND TOTAL"), use_container_width=True, hide_index=True, height=320)
+            st.dataframe(add_top_grand_total_row(ro_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=320)
         with c_r:
             st.subheader("4. Month-wise Trend")
-            st.dataframe(add_top_grand_total_row(month_df, "GRAND TOTAL"), use_container_width=True, hide_index=True, height=220)
+            st.dataframe(add_top_grand_total_row(month_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=220)
             if len(month_df) > 1:
                 st.caption("Month-wise KM Split")
                 st.bar_chart(month_df.set_index("Month")[["MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs"]], height=260)
@@ -1901,14 +1901,14 @@ def main():
             selected_veh = None
             try:
                 event = st.dataframe(
-                    display_df, use_container_width=True, height=460, hide_index=True,
+                    display_df, width="stretch", height=460, hide_index=True,
                     on_select="rerun", selection_mode="single-row", key=f"tbl_{name}",
                 )
                 selected_rows = event.selection.rows if event and hasattr(event, "selection") else []
                 if selected_rows and selected_rows[0] > 0 and (selected_rows[0] - 1) < len(view_sdf):
                     selected_veh = view_sdf.iloc[selected_rows[0] - 1]["Vehicle_No"]
             except TypeError:
-                st.dataframe(display_df, use_container_width=True, height=460, hide_index=True)
+                st.dataframe(display_df, width="stretch", height=460, hide_index=True)
 
             pick_options = ["(Select Vehicle to Open Unique Routes)"] + view_sdf["Vehicle_No"].tolist()
             default_idx = pick_options.index(selected_veh) if selected_veh in pick_options else 0
@@ -1925,12 +1925,12 @@ def main():
         if alerts_df.empty:
             st.success("No alert vehicles under current thresholds.")
         else:
-            st.dataframe(add_top_grand_total_row(filter_display_columns(alerts_df, show_extra=show_extra_cols, keep_category=True), "ALERT TOTAL"), use_container_width=True, hide_index=True, height=480)
+            st.dataframe(add_top_grand_total_row(filter_display_columns(alerts_df, show_extra=show_extra_cols, keep_category=True), "ALERT TOTAL"), width="stretch", hide_index=True, height=480)
 
     with tabs[-2]:
-        st.dataframe(route_audit_df, use_container_width=True, hide_index=True, height=480)
+        st.dataframe(route_audit_df, width="stretch", hide_index=True, height=480)
     with tabs[-1]:
-        st.dataframe(office_audit_df, use_container_width=True, hide_index=True, height=480)
+        st.dataframe(office_audit_df, width="stretch", hide_index=True, height=480)
 
 
 if __name__ == "__main__":
