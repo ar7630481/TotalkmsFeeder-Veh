@@ -791,11 +791,22 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
         try:
             r = http.get(
                 "https://maps.googleapis.com/maps/api/directions/json",
-                params={"origin": f"{lat1},{lng1}", "destination": f"{lat2},{lng2}", "mode": "driving", "key": google_api_key},
-                timeout=3.5,
+                params={
+                    "origin": f"{lat1},{lng1}",
+                    "destination": f"{lat2},{lng2}",
+                    "mode": "driving",
+                    "region": "in",
+                    "units": "metric",
+                    "key": google_api_key,
+                },
+                timeout=5.0,
             ).json()
             if r.get("status") == "OK":
-                return a, b, round(r["routes"][0]["legs"][0]["distance"]["value"] / 1000.0, 2), "Google Maps"
+                meters = r["routes"][0]["legs"][0]["distance"]["value"]
+                return a, b, round(meters / 1000.0, 2), "Google Maps"
+            else:
+                err_msg = r.get("error_message") or r.get("status") or "API Error"
+                return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Google Err ({err_msg[:35]})"
         except Exception:
             pass
 
@@ -813,7 +824,7 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
     return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Est Road (x{ROAD_EST_FACTOR})"
 
 
-def compute_unique_route_distances(unique_routes, office_map, provider="osrm", google_api_key="", external_cache=None, progress_cb=None):
+def compute_unique_route_distances(unique_routes, office_map, provider="osrm", google_api_key="", external_cache=None, route_overrides=None, progress_cb=None):
     """
     Ultra-fast parallel road KM engine:
     - Uses built-in verified coordinates (0 Nominatim delays)
@@ -919,7 +930,13 @@ def compute_unique_route_distances(unique_routes, office_map, provider="osrm", g
 
     # Assemble route totals + flag suspicious >500 km consecutive legs (catches MCD typo codes!)
     route_km, route_mapped, audit_rows = {}, {}, []
+    route_overrides = route_overrides or {}
     for route, stops in parsed_routes.items():
+        if route in route_overrides:
+            ov_km = round(float(route_overrides[route]), 2)
+            route_km[route], route_mapped[route] = ov_km, ov_km > 0
+            audit_rows.append({"Route": route, "Total_KM": ov_km, "Status": "OK", "Missing_Codes": "", "Stops": len(stops), "Source": "Manual Override (Exact)"})
+            continue
         if len(stops) < 2:
             route_km[route], route_mapped[route] = 0.0, False
             audit_rows.append({"Route": route, "Total_KM": 0.0, "Status": "Single/Blank Stop", "Missing_Codes": "", "Stops": len(stops), "Source": ""})
@@ -1230,6 +1247,7 @@ def build_feeder_report(
             Origin_RO=("Origin_RO", "first"),
             Origin_Branch=("Origin_Branch", "first"),
             Contract_Type=("Contract_Type", "first"),
+            ContractCost=("Max_Raw_Cost", "max"),
             Working_Days=("Date", "nunique"),
             Total_Trips=("Day_Trips", "sum"),
             Mapped_Trips=("Mapped_Trips", "sum"),
@@ -1276,7 +1294,7 @@ def build_feeder_report(
     veh_df["Cost_Per_KG"] = np.where(veh_df["Carried_Weight"] > 0, veh_df["Total_Cost"] / veh_df["Carried_Weight"], 0.0).round(2)
     veh_df["Utilization_%"] = np.where(veh_df["Total_Capacity"] > 0, (veh_df["Carried_Weight"] / veh_df["Total_Capacity"]) * 100.0, 0.0).round(1)
 
-    for c in ["Per_Day_Cost", "Total_Cost", "MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs", "Total_KMs"]:
+    for c in ["ContractCost", "Per_Day_Cost", "Total_Cost", "MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs", "Total_KMs"]:
         veh_df[c] = veh_df[c].round(2)
     for c in ["Carried_Weight", "Total_Capacity"]:
         veh_df[c] = veh_df[c].round(1)
@@ -1323,7 +1341,7 @@ def build_feeder_report(
 
     front_cols = (
         [
-            "Vehicle_No", "Zone", "Origin_RO", "Origin_Branch", "Contract_Type",
+            "Vehicle_No", "Zone", "Origin_RO", "Origin_Branch", "Contract_Type", "ContractCost",
             "Working_Days", "Total_Trips", "Unique_Routes_Count", "Route_Pattern",
         ]
         + month_km_cols
@@ -1383,7 +1401,7 @@ def add_top_grand_total_row(df, label="GRAND TOTAL"):
 
     dynamic_km_cols = [c for c in df.columns if str(c).endswith("_KMs")]
     sum_targets = list(dict.fromkeys([
-        "Vehicles", "Working_Days", "Total_Trips", "Unique_Routes_Count", "Total_Cost",
+        "Vehicles", "Working_Days", "Total_Trips", "Unique_Routes_Count", "ContractCost", "Total_Cost",
         "MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs", "Total_KMs",
         "Unmapped_Trips", "Carried_Weight", "Total_Capacity",
     ] + dynamic_km_cols))
@@ -1455,9 +1473,10 @@ def build_only_mcd_raw_data(sheets_dict, filtered_trips):
     if raw_sub.empty:
         return pd.DataFrame()
     raw_sub = raw_sub.sort_values(by=["Vehicle_No", "Date", "Route_Str", "Ref_Key"]).reset_index(drop=True)
+    raw_sub = raw_sub.rename(columns={"Raw_Cost": "ContractCost"})
     keep_cols = [
         "Vehicle_No", "Date", "Month_Label", "Zone", "Origin_RO", "Origin_Branch",
-        "Route_Str", "Trip_KM", "Contract_Type", "Raw_Cost", "Type_Clean",
+        "Route_Str", "Trip_KM", "Contract_Type", "ContractCost", "Type_Clean",
         "Ref_Key", "Route_Code", "Carried_Weight", "Capacity", "Vendor_Name",
     ]
     return raw_sub[[c for c in keep_cols if c in raw_sub.columns]]
@@ -1785,8 +1804,9 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
             day_cols += ["MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs"]
         st.dataframe(v_days[day_cols], width="stretch", hide_index=True)
     with t3:
+        v_trips_show = v_trips.rename(columns={"Raw_Cost": "ContractCost"})
         st.dataframe(
-            v_trips[["Date", "Route_Str", "Trip_KM", "Type_Clean", "Contract_Type", "Raw_Cost", "Ref_Key", "Route_Code", "Vendor_Name"]],
+            v_trips_show[["Date", "Route_Str", "Trip_KM", "Type_Clean", "Contract_Type", "ContractCost", "Ref_Key", "Route_Code", "Vendor_Name"]],
             width="stretch",
             hide_index=True,
         )
@@ -1925,15 +1945,22 @@ def render_live_distance_calculator(office_map, pincode_coords, leg_cache, provi
 
                 legs.append({"From": l1, "To": l2, "Road_KM": km, "Pincode_KM": pin_km, "Diff_KM": diff_km, "Source": src})
 
-        st.session_state["live_calc_result"] = (tot_km, tot_pin_km, compare_pin, legs)
+        gmaps_url = ""
+        valid_pts = [f"{r[2]},{r[3]}" for r in resolved if r[2] is not None and r[3] is not None]
+        if len(valid_pts) >= 2:
+            wp_part = f"&waypoints={'|'.join(valid_pts[1:-1])}" if len(valid_pts) > 2 else ""
+            gmaps_url = f"https://www.google.com/maps/dir/?api=1&origin={valid_pts[0]}&destination={valid_pts[-1]}{wp_part}&travelmode=driving"
+        st.session_state["live_calc_result"] = (tot_km, tot_pin_km, compare_pin, legs, gmaps_url)
 
     if "live_calc_result" in st.session_state:
-        tot_km, tot_pin_km, cmp_pin, legs = st.session_state["live_calc_result"]
+        tot_km, tot_pin_km, cmp_pin, legs, gmaps_url = st.session_state["live_calc_result"]
         m1, m2, m3 = st.columns(3)
         m1.metric("Total Road Distance", f"{tot_km:,.2f} km")
         if cmp_pin and tot_pin_km > 0:
             m2.metric("Pincode-to-Pincode KM", f"{tot_pin_km:,.2f} km")
             m3.metric("Difference (Hub vs Pincode)", f"{tot_km - tot_pin_km:+.2f} km")
+        if gmaps_url:
+            st.markdown(f"[Verify exact route on Google Maps]({gmaps_url})")
         df_legs = pd.DataFrame(legs)
         if not cmp_pin and "Pincode_KM" in df_legs.columns:
             df_legs = df_legs.drop(columns=["Pincode_KM", "Diff_KM"], errors="ignore")
@@ -1970,11 +1997,29 @@ def main():
         ro_branch_file = st.file_uploader("Optional: Ro & Branch list (.xlsx)", type=["xlsx", "xls"])
         cache_file = st.file_uploader("Optional: route_distance_cache.json", type=["json"])
 
+        route_ov_file = st.file_uploader("Optional: Custom Route KM Override (Excel/CSV: Route, Exact_KM)", type=["xlsx", "xls", "csv"])
+
         st.divider()
         st.header("2. Settings")
-        routing_mode = st.radio("Map Distance Source", ["Free OSRM (Fast, No Key)", "Google Maps API"])
+        secret_gkey = ""
+        try:
+            secret_gkey = st.secrets.get("GOOGLE_MAPS_API_KEY", "")
+        except Exception:
+            secret_gkey = ""
+
+        default_radio_idx = 0 if secret_gkey else 1
+        routing_mode = st.radio(
+            "Map Distance Source",
+            ["Google Maps API (0% Variance — Exact)", "Free OSRM (No Key — 5-15% Variance vs Google)"],
+            index=default_radio_idx,
+        )
         provider = "google" if "Google" in routing_mode else "osrm"
-        google_key = st.text_input("Google Maps API Key", type="password") if provider == "google" else ""
+        if provider == "google":
+            google_key = st.text_input("Google Maps API Key", value=secret_gkey, type="password")
+            if not google_key:
+                st.warning("Exact Google Maps KM ke liye API Key daalo (ya Streamlit Secrets mein `GOOGLE_MAPS_API_KEY` save karo). Bina key ke Free OSRM/Est chalega.")
+        else:
+            google_key = ""
 
         monthly_divisor = st.number_input("Fixed Per Month Divisor", min_value=1, max_value=31, value=26)
         cpk_limit = st.number_input("Red Mark: Cost/KG Above (₹)", min_value=1.0, value=5.0, step=0.5)
@@ -2045,7 +2090,20 @@ def main():
         st.stop()
 
     ext_cache = json.loads(cache_file.getvalue().decode("utf-8")) if cache_file is not None else None
-    data_sig = (tuple((n, len(b)) for n, b in contract_payloads), len(mcd_lookup_df), provider, col_map["ref"], col_map["route"])
+    route_overrides = {}
+    if route_ov_file is not None:
+        try:
+            ov_df = pd.read_csv(io.BytesIO(route_ov_file.getvalue())) if route_ov_file.name.lower().endswith(".csv") else pd.read_excel(io.BytesIO(route_ov_file.getvalue()))
+            rc_col = _find_col(ov_df.columns, ["Route", "Route_Str", "Route Name"])
+            km_col = _find_col(ov_df.columns, ["Exact_KM", "Total_KM", "KM", "KMs", "Distance"])
+            if rc_col and km_col:
+                for rv, kv in zip(ov_df[rc_col], pd.to_numeric(ov_df[km_col], errors="coerce")):
+                    if pd.notna(rv) and pd.notna(kv) and kv > 0:
+                        route_overrides[str(rv).strip().upper()] = float(kv)
+                st.sidebar.success(f"Custom Route KM Overrides: {len(route_overrides):,}")
+        except Exception:
+            pass
+    data_sig = (tuple((n, len(b)) for n, b in contract_payloads), len(mcd_lookup_df), provider, bool(google_key), len(route_overrides), col_map["ref"], col_map["route"])
     force_recalc = st.sidebar.button("Recalculate Road KMs")
 
     if force_recalc or st.session_state.get("data_sig") != data_sig or "trips_df" not in st.session_state:
@@ -2059,7 +2117,7 @@ def main():
         pbar = st.progress(0.0, text=f"Calculating road KMs for {len(unique_routes):,} unique routes...")
         route_km_map, route_mapped_map, route_audit_df, updated_cache, km_stats = compute_unique_route_distances(
             unique_routes, office_map, provider=provider, google_api_key=google_key,
-            external_cache=ext_cache, progress_cb=lambda p: pbar.progress(p, text=f"Calculating road KMs... {int(p * 100)}%"),
+            external_cache=ext_cache, route_overrides=route_overrides, progress_cb=lambda p: pbar.progress(p, text=f"Calculating road KMs... {int(p * 100)}%"),
         )
         pbar.empty()
 
@@ -2152,7 +2210,7 @@ def main():
             alerts_df["Alert_Reason"] = reasons
             a_front = [
                 "Vehicle_No", "Zone", "Origin_RO", "Origin_Branch", "Category", "Alert_Reason",
-                "Contract_Type", "Working_Days", "Total_Trips", "Unique_Routes_Count",
+                "Contract_Type", "ContractCost", "Working_Days", "Total_Trips", "Unique_Routes_Count",
                 "Total_KMs", "Avg_KM_Per_Day", "Total_Cost", "Cost_Per_KM", "Cost_Per_KG", "Utilization_%",
             ]
             a_front = [c for c in a_front if c in alerts_df.columns]
