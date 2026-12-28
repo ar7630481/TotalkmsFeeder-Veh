@@ -149,6 +149,103 @@ DEFAULT_BRANCH_RO_ZONE = {
 
 BHORO_BRANCHES = {"BHOH", "GWLH", "INDH", "JBLH", "PTMB", "RAIH"}
 
+DEFAULT_BRANCH_PLACES = {
+    "ADIH": "ADIMALI", "AGR1": "AGRA", "AGRH": "AGRA", "AGTLH": "AGARTALA",
+    "AHNRH": "AHILYANAGAR", "AJMH": "AJMER", "AKLH": "AKOLA", "ALGH": "ALIGARH",
+    "ALPYH": "Alappuzha, Kerala", "ALPZB": "ALAPPUZHA", "ALWH": "ALWAR", "ALYH": "ALWAYE",
+    "AMBH": "AMBALA", "AMDH": "AHMEDABAD", "AMDKKH": "KANKARIA", "AMDSAT": "SATELITE",
+    "AMVH": "AMRAVATI", "ANDH": "ANAND", "ANGH": "ANGUL", "ANKH": "ANKLESHWAR",
+    "AROH": "Aroor, Kerala", "ASNH": "ASANSOL", "ASRH": "AMRITSAR", "ATLH": "ATTINGAL",
+    "AZMB": "AZAMGARH", "BAMB": "BERHAMPUR(ORS", "BANDH": "BANDRA", "BARAH": "BARASAT-24 PARGANA",
+    "BBSH": "BHUBANESWAR", "BDIH": "BADDI", "BDQH": "BARODA", "BDRKSF": "BHADRAK",
+    "BEEDSF": "BEED", "BEHH": "BEHROR", "BGHB": "BAHADURGARH", "BGHH": "RATHI- BAHADURGARH",
+    "BGMH": "BELGAUM", "BGPSF": "BHAGALPUR", "BHIWSF1": "BHIWANI", "BHLH": "BHILWARA",
+    "BHOH": "BHOPAL", "BHRSFH": "BIHARSHARIF", "BKLH": "BAKROL", "BKNH": "BIKANER",
+    "BLPSF": "BOLPUR", "BLR110": "CHAMRAJPET", "BLR111": "CHICKPET", "BLR136": "MALLESHWARAM",
+    "BLR202": "MADIWALA", "BLR230": "WHITEFIELD", "BLRDH": "DOMLUR", "BLREH": "ELECTRONIC CITY",
+    "BLRH": "BENGALURU", "BLRHBR": "HBR LAYOUT", "BLRNK": "NORTH KARNATAKA & OUT STATION VIRTUAL", "BLRPYH": "PEENYA",
+    "BLRSH": "MAKALI SURFACE", "BLRYNK": "YELAHANKA VIRTUAL", "BLSPH": "BILASPUR -HP", "BLSRB": "BALESHWAR",
+    "BLYH": "BAREILLY", "BMLH": "BAMNOLI", "BMTH": "BARAMATI", "BNSHH": "BANSWARA",
+    "BOKH": "BOKARO", "BRGH": "BAGRU", "BRMSF1": "BAHARAMPORE (WB", "BSTSF": "BASTI",
+    "BTDH": "BHATINDA", "BVNRH": "BHAVNAGAR", "BWDH": "BHIWADI", "BWNB": "BURDWAN",
+    "BWNDH": "BHIWANDI", "BWNDLH": "BHIWANDI LOGISTIC", "CCUD": "DALHOUSI", "CCUDUNH": "DUNLOP",
+    "CCUGAH": "GARIA", "CCUH": "KOLKATA", "CCUHZH": "HAZRA", "CCUSH": "SALT LAKE",
+    "CCUTLH": "TARATALA", "CGSRSF": "CHANGSARI", "CHIAMB": "AMBATTUR", "CHIGUIV": "GUINDY VIRTUAL",
+    "CHIH": "CHENNAI", "CHIKH": "KILPAUK", "CHIPAR": "PARRYS", "CHIPRG": "PERUNGUDI",
+    "CHITHA": "TAMBARAM", "CHITL": "THOUSAND LIGHTS", "CJBCB": "COIMBATORE CITY", "CJBH": "COIMBATORE",
+    "CLTH": "CALICUT", "COKAP": "COCHIN AIRPORT", "COKH": "COCHIN", "COKH1": "Kochi, Kerala",
+    "COKSF1": "CHERTHALA", "CPNH": "CHIPLUN", "CTKH": "CUTTACK", "DDNS": "DEHRADUN",
+    "DDNSQH": "SELAQUI", "DELAP": "DELHI NORTH", "DELAPH": "DELHI AIRPORT", "DELCK": "Chandni Chowk, Delhi",
+    "DELCPH": "CONNAUGHT PLACE", "DELDGP": "DURGAPURI", "DELGB": "Ghaziabad, Uttar Pradesh", "DELGTK": "AZADPUR",
+    "DELHO": "DELHI HEAD", "DELJPH": "JANAKPURI", "DELJWNH": "JHANDEWALAN", "DELKAM": "KAMLA NAGAR",
+    "DELNJH": "NAJAFGARH", "DELNRNB": "NARAINA", "DELOKH": "SOUTH DELHI", "DELPG": "PAHARGANJ",
+    "DELPV": "PASCHIM VIHAR", "DELRITH": "ROHINI", "DELSDH": "SANTH NAGAR", "DELSVN": "SAVITRI NAGAR",
+    "DELTYH": "TRANS YAMUNA", "DELVKH": "VASANT KUNJ", "DGLH": "DINDIGUL", "DGPS": "DURGAPUR",
+    "DHULE": "DHULE", "DNBH": "DHANBAD", "DVEH": "DAVANGERE", "ECILSF": "ECIL",
+    "ERDH": "ERODE", "FBDH": "FARIDABAD", "FIZSF": "FIROZABAD", "FZBH": "FAIZABAD",
+    "GAH": "GAYA", "GAUH": "GUWAHATI", "GCBLB": "GACHIBOWLI", "GDMH": "GANDHIDHAM",
+    "GGNH": "GURUGRAM", "GGNRCH": "RAJIV CHOWK (GURGAON", "GKPB": "GORAKHPUR", "GNDSF": "GONDA",
+    "GNRH": "GANDHINAGAR", "GNTRS": "GUNTUR", "GOAH": "GOA", "GOAMAR": "MARGAON",
+    "GWLH": "GWALIOR", "GZBH": "GHAZIABAD", "HALDH": "HALDWANI", "HBLH": "HUBBALLI",
+    "HGLDNH": "DANKUNI", "HGLH": "SHEERAMPUR (HOOGLY", "HLDH": "HALDIA", "HMPS": "HAMIRPUR (HP",
+    "HNJHV": "Hinjewadi, Pune, Maharashtra", "HOSURH": "HOSUR", "HOWDG": "DHULAGARH", "HOWH": "HOWRAH",
+    "HRDH": "HARIDWAR", "HSNH": "HASSAN", "HSRH": "HISSAR", "HYDB": "BASHEERBAGH",
+    "HYDBPH": "BEGUMPET", "HYDH": "HYDERABAD", "HYDHD": "UPPAL", "HYDHV": "HYDERABAD - TELANGANA VIRTUAL",
+    "HYDM": "MIYAPUR", "HYDP": "PANJAGUTTA", "HYDS": "SANATHNAGAR", "HZBH": "HAZARIBAGH",
+    "HZPH": "HAJIPUR", "INDH": "INDORE", "IXCH": "CHANDIGARH", "IXD1": "PRAYAGRAJ",
+    "IXJH": "JAMMU", "IXMH": "MADURAI", "IXUH": "CHHATRAPATI SAMBHAJINAGAR", "IXUWAL": "WALUJ",
+    "JALGH": "JALGAON", "JALNAH": "JALNA", "JBLH": "JABALPUR", "JDPH": "JODHPUR",
+    "JHSH": "JHANSI", "JJPRH": "JAJPUR", "JLRH": "JALANDHAR", "JNDSF1": "JIND",
+    "JNRH": "JAMNAGAR", "JPRBPH": "GOPALPURA", "JPRH": "JAIPUR", "JPRHV": "Jaipur, Rajasthan",
+    "JSRH": "JAMSHEDPUR", "KARADH": "KARAD", "KASH": "KASHIPUR", "KBMH": "KUMBAKONAM",
+    "KGPRH": "KHARAGPUR", "KHDH": "KANHANGAD", "KHPH": "KHOPOLI", "KHSH": "KHED SHIVAPUR",
+    "KLCHRH": "KOLENCHERY", "KLKH": "KALKA", "KLMH": "KOLLAM", "KLPH": "KOLHAPUR",
+    "KLPTAH": "KALPETTA", "KNDLH": "KHANDALA", "KNDRSF": "KONDAPUR", "KNLH": "KARNAL",
+    "KNP1": "KANPUR", "KNPKNB": "KANPUR KOYLA NAGAR", "KNPLYH": "KARUNAGAPPALLY", "KNRH": "KANNUR",
+    "KOTH": "KOTA", "KOTTH": "KOTTAYAM", "KRMNB": "KARIMNAGAR", "KRNB": "KRISHNAGAR",
+    "KRNLB": "KURNOOL", "KSDH": "KASARGOD", "KTKLH": "KOTTAKKAL", "KTKRAH": "KOTTARAKKARA",
+    "KTMGM": "KOTHAMANGALAM", "KTPNAH": "KATTAPPANA", "KYKLMH": "KAYAMKULAM", "LDHH": "LUDHIANA",
+    "LKOCB": "LUCKNOW CHOWK", "LKOH": "LUCKNOW", "LKOTP1": "LUCKNOW T.P.NAGAR", "LKOTPVB": "Transport Nagar, Lucknow, Uttar Pradesh",
+    "LLGNB": "LALUNGAON", "LTRH": "LATUR", "MBDH": "MORADABAD", "MCDH": "MECHADA",
+    "MDCLB": "MEDCHAL", "MHLH": "SAHIBZADA AJIT SINGH NAGAR", "MLDS": "MALDA", "MLRH": "MANGALURU",
+    "MNSRH": "MANESAR", "MRTAS": "AMAR SHRI-MEERUT CASH COUNTER", "MRTH": "MEERUT", "MSNH": "MEHSANA",
+    "MTHB": "MATHURA", "MTHRH": "MOTIHARI", "MUMANDH": "ANDHERI WEST", "MUMBSH": "BOISAR",
+    "MUMCHE": "CHEMBUR", "MUMDAH": "DAHISAR", "MUMFORT": "FORT", "MUMGE": "GOREGAON (EAST",
+    "MUMGTK": "GHATKOPER", "MUMH": "MUMBAI", "MUMLWP": "LOWER PAREL", "MUMMIDC": "ANDHERI EAST (MIDC",
+    "MUMMLD": "MALAD WEST", "MUMSPD": "SANPADA", "MUMTCS": "TCS", "MVTPAH": "MUVATTUPUZHA",
+    "MVTSF": "KOOTHATTUKULAM", "MYSH": "MYSURU", "MZNH": "MUZAFFAR NAGAR", "MZPH": "MUZAFFARPUR",
+    "NDAGR": "GREATER NOIDA", "NDAH": "NOIDA", "NDAPH2": "NOIDA PHASE 2", "NDDH": "NANDED",
+    "NGPH": "NAGPUR", "NGPLAVA": "NAGPUR LAVA", "NGPSAD": "SADAR", "NGPWDI": "WADI",
+    "NGRCH": "NAGARCOIL", "NSKH": "NASIK", "PALISF": "PALI", "PATBCH": "BISCOMAN COLONY",
+    "PATCH": "PATNA CENTRAL", "PATH": "PATNA", "PATKBO": "KANKARBAGH", "PATKP": "KHAJPURA",
+    "PATROB": "PATNA REGIONAL", "PATVB": "Patna, Bihar", "PDYH": "PONDICHERRY", "PHGH": "PHAGWARA",
+    "PKDH": "PALAKKAD", "PKLH": "PANCHKULA", "PNPH": "PANIPAT", "PNQ72": "MARUNJI",
+    "PNQBH": "BHOSARI", "PNQCH": "CHAKAN", "PNQFG": "FURSUNGI", "PNQH": "PUNE",
+    "PNQHWH": "HINJEWADI", "PNQJH": "JEJURI", "PNQKK": "KURKUMBH", "PNQLH": "LONAVLA",
+    "PNQMCR": "MANCHAR", "PNQNH": "NAGAR ROAD", "PNQP41": "FATIMANGER", "PNQP42": "SHIVAJINAGER",
+    "PNQP57": "BANER", "PNQPB": "PIMPRI", "PNQRJNH": "RANJANGAON", "PNQSH": "SWARGET",
+    "PNQWH": "WAGHOLI", "PNVLH": "PANVEL", "PRBNH": "PARBHANI", "PRDSSF": "PARADISE",
+    "PRNA": "PURNEA", "PRRH": "PORUR", "PTAH": "PATHANAMTHITTA", "PTMB": "PITHAMPUR",
+    "PTQH": "PATHANKOT", "PWNH": "PARWANOO", "PYNRH": "PAYYANNUR", "RAIH": "ATAL NAGAR",
+    "RBL1": "RAIBAREILLY", "RJPH": "RAJPURA", "RKLS": "ROURKELA", "RKSH": "RISHIKESH",
+    "RKTH": "RAJKOT", "RNC1": "RANCHI", "RRKH": "ROORKEE", "RTQH": "ROHTAK",
+    "RUDH": "RUDRAPUR", "RWRH": "REWARI", "RYGH": "RAYAGADA", "SBDH": "SAHIBABAD",
+    "SGLH": "SANGLI", "SGNSF": "SRIGANGANAGAR", "SHIRH": "Shirwal, Maharashtra", "SHNRH": "SHORNUR",
+    "SIKRH": "SIKAR", "SILSF": "SILVASSA", "SJPB": "SHAHJAHANPUR", "SKPB": "SHAIKHPURA",
+    "SLGH": "SILIGURI", "SLMH": "SALEM", "SLPSF": "SULTANPUR", "SMLH": "SHIMLA",
+    "SMPHB": "SAMASTIPUR", "SNP2": "KUNDLI", "SNPH": "SONIPAT", "SNTPH": "SHANTIPUR",
+    "SODH": "SODEPUR", "SOLH": "SOLAPUR", "SREH": "SAHARANPUR", "SRPH": "SRIPERUMBUDUR",
+    "SRTH": "SURAT", "SSBD": "SHAMSHABAD AIRPORT", "STMH": "SITAMARHI", "STRAH": "SATARA",
+    "SXRS": "SRINAGAR", "SXRSH": "SRINAGAR", "TDPAH": "THODUPUZHA", "TDPCH": "CHERUTHONY",
+    "THRH": "THRISSUR", "TLYH": "THALASSERY", "TNQH": "THANE", "TNQKLY": "KALYAN",
+    "TRPH1": "TIRUPUR", "TRVH": "TRIVANDRUM", "TRYH": "TRICHY", "TVLAH": "THIRUVALLA",
+    "TVLH": "TIRUNELVELI", "UDPH": "UDAIPUR", "UDPIH": "UDUPI -MANIPAL", "VASAIH": "VASAI",
+    "VASAOH": "VASAI AREA", "VJAGN": "VIJAYWADA GANDHINAGAR", "VJAH": "VIJAYAWADA", "VLRS": "VELLORE",
+    "VNS1": "VARANASI", "VNSTPT": "VARANASI TPT", "VPIH": "VAPI", "VPMH": "VILLUPURAM",
+    "VTZH": "VISAKHAPATNAM", "WALISP": "ISLAMPUR-WALWA", "WRGH": "WARANGAL", "WRGLSF": "Warangal, Telangana",
+    "YNRH": "YAMUNA NAGAR", "YVMSF": "YAVATMAL", "ZKPH": "ZIRAKPUR", "ZRASF": "ZAIRA",
+}
+
 
 @st.cache_data(show_spinner=False)
 def load_ro_branch_master_cached(file_bytes=None, file_path=None):
@@ -422,47 +519,103 @@ def load_office_master_cached(file_bytes, file_path=None):
     return office_map, pd.DataFrame(audit_rows)
 
 
+def geocode_place_query(query, provider="osrm", google_api_key=""):
+    """Geocodes any free-text City / Pincode / Hub name in India."""
+    q = str(query).strip()
+    if not q:
+        return None, None
+    if "india" not in q.lower():
+        q = f"{q}, India"
+
+    if provider == "google" and google_api_key:
+        try:
+            r = requests.get(
+                "https://maps.googleapis.com/maps/api/geocode/json",
+                params={"address": q, "key": google_api_key},
+                timeout=8,
+            ).json()
+            if r.get("status") == "OK":
+                loc = r["results"][0]["geometry"]["location"]
+                return float(loc["lat"]), float(loc["lng"])
+        except Exception:
+            pass
+
+    try:
+        r = requests.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={"q": q, "format": "json", "limit": 1, "countrycodes": "in"},
+            headers={"User-Agent": "FeederRouteTool/1.0"},
+            timeout=8,
+        ).json()
+        if r:
+            return float(r[0]["lat"]), float(r[0]["lon"])
+    except Exception:
+        pass
+    return None, None
+
+
 def geocode_missing_offices(office_map, codes_needed, provider="osrm", google_api_key=""):
+    """
+    Resolves missing coords for BOTH:
+    1) Offices in OfficeMaster with blank Lat/Lng (uses Pincode -> City+State)
+    2) Branch codes missing from OfficeMaster (uses DEFAULT_BRANCH_PLACES like AGRH -> Agra, BTDH -> Bhatinda)
+    """
     geo_cache = load_json_cache(GEO_CACHE_FILE)
     updated = False
 
     for code in sorted(set(codes_needed)):
         info = office_map.get(code)
-        if not info or (info["lat"] is not None and info["lng"] is not None):
+        if info and info["lat"] is not None and info["lng"] is not None:
             continue
 
-        query = f"{info['city']}, {info['pincode']}, {info['state']}, India"
-        lat, lng = None, None
+        # Check geo cache first
+        if code in geo_cache and _is_valid_india_coord(geo_cache[code].get("lat"), geo_cache[code].get("lng")):
+            lat, lng = geo_cache[code]["lat"], geo_cache[code]["lng"]
+            if not info:
+                ro, z = DEFAULT_BRANCH_RO_ZONE.get(code, ("UNMAPPED", "UNMAPPED"))
+                office_map[code] = {
+                    "ro": ro, "zone": z, "name": DEFAULT_BRANCH_PLACES.get(code, code),
+                    "city": DEFAULT_BRANCH_PLACES.get(code, code), "state": "", "pincode": "",
+                    "lat": lat, "lng": lng, "status": "Geo Cache",
+                }
+            else:
+                info["lat"], info["lng"] = lat, lng
+                info["status"] = "Geo Cache"
+            continue
 
-        if provider == "google" and google_api_key:
-            try:
-                r = requests.get(
-                    "https://maps.googleapis.com/maps/api/geocode/json",
-                    params={"address": query, "key": google_api_key},
-                    timeout=8,
-                ).json()
-                if r.get("status") == "OK":
-                    loc = r["results"][0]["geometry"]["location"]
-                    lat, lng = loc["lat"], loc["lng"]
-            except Exception:
-                pass
-        else:
-            try:
-                r = requests.get(
-                    "https://nominatim.openstreetmap.org/search",
-                    params={"q": query, "format": "json", "limit": 1},
-                    headers={"User-Agent": "FeederRouteTool/1.0"},
-                    timeout=8,
-                ).json()
-                if r:
-                    lat, lng = float(r[0]["lat"]), float(r[0]["lon"])
-                time.sleep(0.8)
-            except Exception:
-                pass
+        # Build prioritized search queries
+        queries = []
+        if info:
+            pin = str(info.get("pincode", "")).strip()
+            city = str(info.get("city", "")).strip()
+            state = str(info.get("state", "")).strip()
+            if pin and len(pin) == 6 and pin.isdigit():
+                queries.append(f"{pin}, {city}, India" if city else f"{pin}, India")
+            if city:
+                queries.append(f"{city}, {state}, India" if state else f"{city}, India")
+        elif code in DEFAULT_BRANCH_PLACES:
+            place = DEFAULT_BRANCH_PLACES[code]
+            queries.append(f"{place}, India")
+
+        lat, lng = None, None
+        for q in queries:
+            lat, lng = geocode_place_query(q, provider=provider, google_api_key=google_api_key)
+            if _is_valid_india_coord(lat, lng):
+                break
+            if provider != "google":
+                time.sleep(0.6)
 
         if _is_valid_india_coord(lat, lng):
-            info["lat"], info["lng"] = lat, lng
-            info["status"] = f"Geocoded ({provider.upper()})"
+            if not info:
+                ro, z = DEFAULT_BRANCH_RO_ZONE.get(code, ("UNMAPPED", "UNMAPPED"))
+                office_map[code] = {
+                    "ro": ro, "zone": z, "name": DEFAULT_BRANCH_PLACES.get(code, code),
+                    "city": DEFAULT_BRANCH_PLACES.get(code, code), "state": "", "pincode": "",
+                    "lat": lat, "lng": lng, "status": f"Auto-Geocoded ({provider.upper()})",
+                }
+            else:
+                info["lat"], info["lng"] = lat, lng
+                info["status"] = f"Pincode/City Geocoded ({provider.upper()})"
             geo_cache[code] = {"lat": lat, "lng": lng}
             updated = True
 
@@ -540,7 +693,7 @@ def compute_unique_route_distances(
         parsed_routes[r] = stops
         all_stops.update(stops)
 
-    missing_coords_stops = [s for s in all_stops if s in office_map and office_map[s]["lat"] is None]
+    missing_coords_stops = [s for s in all_stops if (s not in office_map) or (office_map[s]["lat"] is None)]
     if missing_coords_stops:
         office_map = geocode_missing_offices(
             office_map, missing_coords_stops, provider=provider, google_api_key=google_api_key
@@ -644,25 +797,52 @@ def normalize_type_series(series):
     return cleaned.map(TYPE_NORMALIZE).fillna("")
 
 
-def auto_detect_schema(df):
+def auto_detect_schema(df, mcd_lookup_df=None):
     cols = list(df.columns)
-    return {
+    detected = {
         "date": _find_col(cols, ["Date", "Trip Date", "Manifest Date", "Vehicle Date", "Run Date", "MCD_StartDate"]),
         "vehicle": _find_col(cols, ["Vehicle No", "VehicleNo", "Vehicle Number", "Reg No"]),
         "type": _find_col(cols, ["Type", "Vehicle Type", "Movement Type", "Service Type"]),
-        "ref": _find_col(cols, ["Ref", "Ref No", "RefNo", "Reference", "MasterCDNo", "Document No", "Doc No"]),
+        "ref": _find_col(cols, ["Ref", "Ref No", "RefNo", "Reference", "ReferenceNo", "Reference No", "MasterCDNo", "MCDNo", "MCD No", "Document No", "Doc No", "TripRef", "Trip Ref", "CDNo"]),
         "contract_type": _find_col(cols, ["Contract Type", "ContractType", "ContractTypeDesc", "Billing Type", "Rate Type"]),
-        "cost": _find_col(cols, ["Cost", "Vehicle Cost", "tripcost", "Amount", "Freight", "Total Cost", "Rate"]),
+        "cost": _find_col(cols, ["Cost", "Vehicle Cost", "VehicleCost", "tripcost", "Trip Cost", "TripCost", "Amount", "Total Amount", "TotalAmount", "Freight", "Total Cost", "TotalCost", "Rate", "Fixed Cost", "FixedCost", "Hire Cost", "HireCost", "Net Amount", "NetAmount", "Bill Amount", "BillAmount", "Charges", "Total Charges", "Contract Amount", "ContractAmount", "Monthly Cost", "MonthlyCost"]),
         "route": _find_col(cols, ["Route", "Route Name"]),
         "routecode": _find_col(cols, ["RouteCode", "Route Code"]),
         "origin": _find_col(cols, ["Origin", "Origin Branch", "From Branch", "Origin Code", "MCD_FromBranch"]),
         "destination": _find_col(cols, ["Destination", "Dest Branch", "To Branch", "Destination Code", "MCD_ToBranch"]),
-        "capacity": _find_col(cols, ["Capacity", "Vehcap", "Vehicle Capacity", "Cap (Kg)", "Capacity Kg"]),
+        "capacity": _find_col(cols, ["Capacity", "Vehcap", "Vehicle Capacity", "VehicleCapacity", "Cap (Kg)", "Capacity Kg"]),
         "weight": _find_col(cols, ["Carried Weight", "Actual Weight", "Weight", "Total Weight", "Load Weight", "Complete_Route_Wt"]),
         "vendor": _find_col(cols, ["Vendor Name", "VendorName", "Vendor", "Transporter", "Owner Name"]),
         "ro": _find_col(cols, ["Origin RO", "MCD_FromRO", "RO", "OPSROCode", "Region"]),
         "zone": _find_col(cols, ["Zone", "Origin Zone", "MCD_FromZone", "From Zone"]),
     }
+
+    # Fuzzy fallback for Cost if still None
+    if not detected["cost"]:
+        for c in cols:
+            cl = str(c).lower()
+            if any(k in cl for k in ["cost", "rate", "amt", "amount", "freight", "charge", "hire", "rent", "bill"]):
+                if pd.to_numeric(df[c].head(50), errors="coerce").notna().sum() > 0:
+                    detected["cost"] = c
+                    break
+
+    # Smart value-based auto-detection for Ref (matches MasterCDNo!)
+    if not detected["ref"] and mcd_lookup_df is not None and not mcd_lookup_df.empty:
+        mcd_set = set(mcd_lookup_df["MasterCDNo_Key"].dropna().astype(str))
+        best_col, best_hits = None, 0
+        sample_df = df.head(3000)
+        for c in cols:
+            if c in {detected["date"], detected["vehicle"], detected["type"], detected["cost"], detected["vendor"]}:
+                continue
+            vals = set(sample_df[c].dropna().astype(str).str.strip().str.upper())
+            hits = len(vals & mcd_set)
+            if hits > best_hits:
+                best_hits = hits
+                best_col = c
+        if best_col and best_hits >= 3:
+            detected["ref"] = best_col
+
+    return detected
 
 
 def enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df):
@@ -1338,6 +1518,114 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
         )
 
 
+
+def render_live_distance_calculator(office_map, provider="osrm", google_api_key=""):
+    """Interactive Hub / City / Pincode real-time distance calculator & Pincode comparison."""
+    st.subheader("Live Road Distance Calculator (Hub / City / Pincode)")
+    st.caption("Koi bhi 2 ya zyada Hubs, Cities, ya Pincodes daalo — real-time road KM aur Pincode comparison turant milega.")
+
+    mode = st.radio(
+        "Input Mode",
+        ["Pick Hubs (Dropdown)", "Type Any City / Pincode / Route"],
+        horizontal=True,
+        key="live_calc_mode",
+    )
+
+    hub_list = sorted(set(list(office_map.keys()) + list(DEFAULT_BRANCH_PLACES.keys())))
+    stops_input = []
+
+    if mode == "Pick Hubs (Dropdown)":
+        c1, c2, c3 = st.columns(3)
+        o_hub = c1.selectbox("Origin Hub", hub_list, index=hub_list.index("DELAP") if "DELAP" in hub_list else 0, key="lc_o")
+        via_hubs = c2.multiselect("Via Hub(s) (Optional)", hub_list, key="lc_via")
+        d_hub = c3.selectbox("Destination Hub", hub_list, index=hub_list.index("AGRH") if "AGRH" in hub_list else 1, key="lc_d")
+        stops_input = [o_hub] + via_hubs + [d_hub]
+    else:
+        c1, c2 = st.columns([2, 1])
+        route_text = c1.text_input(
+            "Enter Route (dash `-` se separate karo — Hub, City, ya Pincode kuch bhi chalega)",
+            value="DELAP - AGRH - KNP1",
+            help="Examples: `DELAP - AGRH` | `Agra - Bathinda` | `110028 - 151001`",
+            key="lc_text",
+        )
+        stops_input = [p.strip() for p in re.split(r"[-/>|,→]+", route_text) if p.strip()]
+
+    compare_pin = st.checkbox("Also compare Pincode-to-Pincode distance (if Pincode available in OfficeMaster)", value=True, key="lc_pin_cmp")
+
+    if st.button("Calculate Live Road KM", type="primary", key="lc_btn"):
+        if len(stops_input) < 2:
+            st.warning("Kam se kam 2 locations (Origin aur Destination) daalo.")
+            return
+
+        resolved = []
+        pin_resolved = []
+        with st.spinner("Fetching coordinates & road distance..."):
+            for raw_stop in stops_input:
+                up = raw_stop.upper().strip()
+                info = office_map.get(up)
+                lat, lng, label, pin = None, None, raw_stop, ""
+
+                if info and info["lat"] is not None and info["lng"] is not None:
+                    lat, lng = info["lat"], info["lng"]
+                    label = f"{up} ({info['city']})" if info.get("city") else up
+                    pin = str(info.get("pincode", "")).strip()
+                elif up in DEFAULT_BRANCH_PLACES:
+                    place = DEFAULT_BRANCH_PLACES[up]
+                    lat, lng = geocode_place_query(place, provider=provider, google_api_key=google_api_key)
+                    label = f"{up} ({place})"
+                else:
+                    lat, lng = geocode_place_query(raw_stop, provider=provider, google_api_key=google_api_key)
+                    label = raw_stop
+
+                resolved.append((raw_stop, label, lat, lng, pin))
+
+                if compare_pin and pin and len(pin) == 6 and pin.isdigit():
+                    plat, plng = geocode_place_query(f"{pin}, India", provider=provider, google_api_key=google_api_key)
+                    pin_resolved.append((pin, plat, plng))
+                else:
+                    pin_resolved.append((pin, lat, lng))
+
+            legs = []
+            tot_km = 0.0
+            tot_pin_km = 0.0
+            for i in range(len(resolved) - 1):
+                r1, l1, lat1, lng1, p1 = resolved[i]
+                r2, l2, lat2, lng2, p2 = resolved[i + 1]
+                if lat1 is None or lat2 is None:
+                    legs.append({"From": l1, "To": l2, "Road_KM": 0.0, "Pincode_KM": 0.0, "Diff_KM": 0.0, "Source": "Location Not Found"})
+                    continue
+
+                _, _, km, src = _fetch_leg_km(r1, r2, (lat1, lng1), (lat2, lng2), provider=provider, google_api_key=google_api_key)
+                tot_km += km
+
+                pin_km = 0.0
+                if compare_pin and pin_resolved[i][1] is not None and pin_resolved[i + 1][1] is not None:
+                    _, _, pin_km, _ = _fetch_leg_km(
+                        f"P_{r1}", f"P_{r2}",
+                        (pin_resolved[i][1], pin_resolved[i][2]),
+                        (pin_resolved[i + 1][1], pin_resolved[i + 1][2]),
+                        provider=provider,
+                        google_api_key=google_api_key,
+                    )
+                    tot_pin_km += pin_km
+
+                legs.append({
+                    "From": l1,
+                    "To": l2,
+                    "Road_KM": km,
+                    "Pincode_KM": pin_km if compare_pin else None,
+                    "Diff_KM": round(km - pin_km, 2) if (compare_pin and pin_km > 0) else 0.0,
+                    "Source": src,
+                })
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Total Road Distance", f"{tot_km:,.2f} km")
+        if compare_pin and tot_pin_km > 0:
+            m2.metric("Pincode-to-Pincode KM", f"{tot_pin_km:,.2f} km")
+            m3.metric("Difference (Hub vs Pincode)", f"{tot_km - tot_pin_km:+.2f} km")
+        st.dataframe(pd.DataFrame(legs), use_container_width=True, hide_index=True)
+
+
 # =========================================================
 # 5. MAIN APP
 # =========================================================
@@ -1411,7 +1699,7 @@ if raw_df.empty:
     st.error("Uploaded file mein koi data nahi mila.")
     st.stop()
 
-detected = auto_detect_schema(raw_df)
+detected = auto_detect_schema(raw_df, mcd_lookup_df)
 all_cols = ["(None)"] + list(raw_df.columns)
 
 with st.expander("Check Column Mapping (Auto-Detected)", expanded=False):
@@ -1624,7 +1912,7 @@ d2.download_button(
 # =========================================================
 # TABS
 # =========================================================
-tab_names = ["Overall Summary"] + list(sheets_dict.keys()) + ["Action Alerts", "Route KM Audit", "Office Audit"]
+tab_names = ["Overall Summary"] + list(sheets_dict.keys()) + ["Live KM Calculator", "Action Alerts", "Route KM Audit", "Office Audit"]
 tabs = st.tabs(tab_names)
 
 with tabs[0]:
@@ -1683,6 +1971,9 @@ for i, name in enumerate(sheets_dict.keys(), start=1):
         if picked != "(Select Vehicle to Open Details)":
             veh_row = sdf[sdf["Vehicle_No"] == picked].iloc[0]
             render_vehicle_drilldown(picked, veh_row, day_df, filtered_trips)
+
+with tabs[-4]:
+    render_live_distance_calculator(office_map, provider=provider, google_api_key=google_key)
 
 with tabs[-3]:
     st.subheader(f"Vehicles Needing Review ({len(alerts_df):,})")
