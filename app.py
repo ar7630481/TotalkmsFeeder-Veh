@@ -788,6 +788,35 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
 
     http = session or requests
     if provider == "google" and google_api_key:
+        # 1. Google Routes API v2 (new standard replacing legacy Directions API)
+        try:
+            resp = http.post(
+                "https://routes.googleapis.com/directions/v2:computeRoutes",
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Goog-Api-Key": google_api_key,
+                    "X-Goog-FieldMask": "routes.distanceMeters",
+                },
+                json={
+                    "origin": {"location": {"latLng": {"latitude": float(lat1), "longitude": float(lng1)}}},
+                    "destination": {"location": {"latLng": {"latitude": float(lat2), "longitude": float(lng2)}}},
+                    "travelMode": "DRIVE",
+                    "routingPreference": "TRAFFIC_UNAWARE",
+                    "regionCode": "IN",
+                    "units": "METRIC",
+                },
+                timeout=5.0,
+            )
+            rj = resp.json()
+            if resp.status_code == 200 and rj.get("routes"):
+                meters = rj["routes"][0].get("distanceMeters", 0)
+                if meters and meters > 0:
+                    return a, b, round(meters / 1000.0, 2), "Google Maps"
+            routes_err = (rj.get("error") or {}).get("message") or str(resp.status_code)
+        except Exception as e:
+            routes_err = str(e)
+
+        # 2. Fallback to legacy Directions API (if user enabled legacy key)
         try:
             r = http.get(
                 "https://maps.googleapis.com/maps/api/directions/json",
@@ -804,9 +833,8 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
             if r.get("status") == "OK":
                 meters = r["routes"][0]["legs"][0]["distance"]["value"]
                 return a, b, round(meters / 1000.0, 2), "Google Maps"
-            else:
-                err_msg = r.get("error_message") or r.get("status") or "API Error"
-                return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Google Err ({err_msg[:35]})"
+            err_msg = routes_err or r.get("error_message") or r.get("status") or "API Error"
+            return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Google Err ({str(err_msg)[:35]})"
         except Exception:
             pass
 
