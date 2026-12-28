@@ -1051,6 +1051,8 @@ def build_feeder_report(
                 MAX(CASE WHEN Type_Clean = 'OFD' THEN 1 ELSE 0 END) AS has_ofd,
                 MAX(CASE WHEN Type_Clean = 'PICKUP' THEN 1 ELSE 0 END) AS has_pickup,
                 MAX(CASE WHEN Type_Clean = 'CO-LOADER' THEN 1 ELSE 0 END) AS has_coloader,
+                CAST(COUNT(DISTINCT NULLIF(TRIM(Route_Str), '')) AS BIGINT) AS Unique_Routes_Count,
+                STRING_AGG(DISTINCT NULLIF(TRIM(Route_Str), ''), ' | ' ORDER BY NULLIF(TRIM(Route_Str), '')) AS All_Routes_Operated,
                 STRING_AGG(DISTINCT Type_Clean, ', ' ORDER BY Type_Clean) AS Types_Operated,
                 MODE(Route_Str) AS Primary_Route,
                 MODE(Route_Code) AS Primary_RouteCode
@@ -1073,6 +1075,8 @@ def build_feeder_report(
             FIRST(d.Contract_Type) AS Contract_Type,
             CAST(COUNT(DISTINCT d.Date) AS BIGINT) AS Working_Days,
             CAST(SUM(d.Day_Trips) AS BIGINT) AS Total_Trips,
+            f.Unique_Routes_Count,
+            CASE WHEN f.Unique_Routes_Count > 1 THEN 'Multi-Route' ELSE 'Single Route' END AS Route_Pattern,
             ROUND(AVG(d.Day_Cost), 2) AS Per_Day_Cost,
             ROUND(SUM(d.Day_Cost), 2) AS Total_Cost,
             ROUND(SUM(d.MCD_KMs), 2) AS MCD_KMs,
@@ -1090,10 +1094,11 @@ def build_feeder_report(
             f.Types_Operated,
             f.Primary_RouteCode,
             f.Primary_Route,
+            COALESCE(f.All_Routes_Operated, '') AS All_Routes_Operated,
             FIRST(d.Vendor_Name) AS Vendor_Name
         FROM day_agg d
         JOIN type_flags f ON d.Vehicle_No = f.Vehicle_No
-        GROUP BY d.Vehicle_No, f.has_mcd, f.has_ofd, f.has_pickup, f.has_coloader, f.Types_Operated, f.Primary_RouteCode, f.Primary_Route
+        GROUP BY d.Vehicle_No, f.has_mcd, f.has_ofd, f.has_pickup, f.has_coloader, f.Unique_Routes_Count, f.All_Routes_Operated, f.Types_Operated, f.Primary_RouteCode, f.Primary_Route
         ORDER BY Total_Cost DESC, Total_KMs DESC
         """
     ).df()
@@ -1179,28 +1184,57 @@ def build_feeder_report(
         labels=["0 KM (Check Route)", "< 50 km/day", "50-100 km/day", "100-200 km/day", "200+ km/day"],
     ).astype(str)
 
-    front_cols = [
-        "Vehicle_No",
-        "Zone",
-        "Origin_RO",
-        "Origin_Branch",
-        "Category",
-        "Contract_Type",
-        "Working_Days",
-        "Total_Trips",
-        "Per_Day_Cost",
-        "Total_Cost",
-        "MCD_KMs",
-        "OFD_KMs",
-        "Pickup_KMs",
-        "CoLoader_KMs",
-        "Total_KMs",
-        "Avg_KM_Per_Day",
-        "Cost_Per_KM",
-        "Cost_Per_KG",
-        "Utilization_%",
-        "Running_Band",
-    ]
+    # Month-wise KMs pivot per vehicle (ordered chronologically)
+    ordered_months = (
+        day_df[["Month_Key", "Month"]]
+        .drop_duplicates()
+        .sort_values("Month_Key")["Month"]
+        .tolist()
+    )
+    m_piv = (
+        day_df.pivot_table(index="Vehicle_No", columns="Month", values="Total_KMs", aggfunc="sum", fill_value=0.0)
+        .round(2)
+    )
+    month_km_cols = []
+    for m in ordered_months:
+        col_name = f"{m}_KMs"
+        if m in m_piv.columns:
+            m_piv.rename(columns={m: col_name}, inplace=True)
+            month_km_cols.append(col_name)
+    m_piv = m_piv[month_km_cols].reset_index()
+    veh_df = veh_df.merge(m_piv, on="Vehicle_No", how="left")
+    for mc in month_km_cols:
+        veh_df[mc] = veh_df[mc].fillna(0.0).round(2)
+
+    front_cols = (
+        [
+            "Vehicle_No",
+            "Zone",
+            "Origin_RO",
+            "Origin_Branch",
+            "Category",
+            "Contract_Type",
+            "Working_Days",
+            "Total_Trips",
+            "Unique_Routes_Count",
+            "Route_Pattern",
+            "Per_Day_Cost",
+            "Total_Cost",
+            "MCD_KMs",
+            "OFD_KMs",
+            "Pickup_KMs",
+            "CoLoader_KMs",
+        ]
+        + month_km_cols
+        + [
+            "Total_KMs",
+            "Avg_KM_Per_Day",
+            "Cost_Per_KM",
+            "Cost_Per_KG",
+            "Utilization_%",
+            "Running_Band",
+        ]
+    )
     back_cols = [
         "Unmapped_Trips",
         "Carried_Weight",
@@ -1208,6 +1242,7 @@ def build_feeder_report(
         "Types_Operated",
         "Primary_RouteCode",
         "Primary_Route",
+        "All_Routes_Operated",
         "Vendor_Name",
     ]
     veh_df = veh_df[front_cols + back_cols]
@@ -1224,6 +1259,9 @@ def build_feeder_report(
     for b in bucket_order:
         sub = veh_df[veh_df["Category"] == b].reset_index(drop=True)
         if not sub.empty:
+            # Strict cleanup: Only MCD sheet has ZERO OFD / Pickup / Co-Loader columns
+            if b == "Only MCD":
+                sub = sub.drop(columns=["OFD_KMs", "Pickup_KMs", "CoLoader_KMs"], errors="ignore")
             sheets[b] = sub
 
     cat_rows = []
@@ -1241,9 +1279,9 @@ def build_feeder_report(
                 "Total_Trips": int(sdf["Total_Trips"].sum()),
                 "Total_Cost": round(cost, 2),
                 "MCD_KMs": round(sdf["MCD_KMs"].sum(), 2),
-                "OFD_KMs": round(sdf["OFD_KMs"].sum(), 2),
-                "Pickup_KMs": round(sdf["Pickup_KMs"].sum(), 2),
-                "CoLoader_KMs": round(sdf["CoLoader_KMs"].sum(), 2),
+                "OFD_KMs": round(sdf["OFD_KMs"].sum(), 2) if "OFD_KMs" in sdf.columns else 0.0,
+                "Pickup_KMs": round(sdf["Pickup_KMs"].sum(), 2) if "Pickup_KMs" in sdf.columns else 0.0,
+                "CoLoader_KMs": round(sdf["CoLoader_KMs"].sum(), 2) if "CoLoader_KMs" in sdf.columns else 0.0,
                 "Total_KMs": round(km, 2),
                 "Avg_KM_Per_Day": round(km / wd, 1) if wd > 0 else 0.0,
                 "Cost_Per_KM": round(cost / km, 2) if km > 0 else 0.0,
@@ -1262,11 +1300,13 @@ def add_top_grand_total_row(df, label="GRAND TOTAL"):
     total = {col: (0.0 if pd.api.types.is_numeric_dtype(df[col]) else "") for col in df.columns}
     total[df.columns[0]] = f"{label} ({len(df)})"
 
-    for c in [
-        "Vehicles", "Working_Days", "Total_Trips", "Total_Cost",
+    dynamic_km_cols = [c for c in df.columns if str(c).endswith("_KMs")]
+    sum_targets = list(dict.fromkeys([
+        "Vehicles", "Working_Days", "Total_Trips", "Unique_Routes_Count", "Total_Cost",
         "MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs", "Total_KMs",
         "Unmapped_Trips", "Carried_Weight", "Total_Capacity",
-    ]:
+    ] + dynamic_km_cols))
+    for c in sum_targets:
         if c in df.columns:
             val = float(df[c].sum())
             total[c] = int(round(val)) if pd.api.types.is_integer_dtype(df[c]) else round(val, 2)
@@ -1362,11 +1402,22 @@ def generate_summary_text(all_veh_df, cat_summary_df, zone_df, month_df, selecte
     return "\n".join(lines)
 
 
-def _write_styled_sheet(writer, wb, sheet_name, df, add_total=True, cpk_limit=5.0, util_limit=60.0):
+def _write_styled_sheet(
+    writer,
+    wb,
+    sheet_name,
+    df,
+    add_total=True,
+    cpk_limit=5.0,
+    util_limit=60.0,
+    raw_jump_map=None,
+    raw_sheet_name="Only_MCD_Raw_Data",
+):
     hdr_fmt = wb.add_format({"bold": True, "bg_color": "#1F4E78", "font_color": "white", "border": 1, "align": "center"})
     tot_fmt = wb.add_format({"bold": True, "bg_color": "#D9E1F2", "border": 1, "num_format": "#,##0.00"})
     tot_txt = wb.add_format({"bold": True, "bg_color": "#D9E1F2", "border": 1})
     red_fmt = wb.add_format({"bg_color": "#FFC7CE", "font_color": "#9C0006", "bold": True, "border": 1})
+    link_fmt = wb.add_format({"font_color": "#0563C1", "underline": 1, "bold": True, "align": "center"})
 
     safe = sheet_name[:31]
     out_df = add_top_grand_total_row(df) if add_total else df.copy()
@@ -1380,6 +1431,18 @@ def _write_styled_sheet(writer, wb, sheet_name, df, add_total=True, cpk_limit=5.
     if add_total and not out_df.empty:
         for i, val in enumerate(out_df.iloc[0]):
             ws.write(1, i, val, tot_txt if isinstance(val, str) else tot_fmt)
+
+    # Excel 2013 Clickable Hyperlink on Unique_Routes_Count -> jumps to that vehicle's first row in Raw Data
+    if raw_jump_map and "Unique_Routes_Count" in out_df.columns and "Vehicle_No" in out_df.columns:
+        u_col = out_df.columns.get_loc("Unique_Routes_Count")
+        start_idx = 1 if add_total else 0
+        for r_i in range(start_idx, len(out_df)):
+            veh_no = str(out_df.iloc[r_i]["Vehicle_No"])
+            cnt_val = int(out_df.iloc[r_i]["Unique_Routes_Count"])
+            if veh_no in raw_jump_map:
+                target_excel_row = raw_jump_map[veh_no]
+                formula = f'=HYPERLINK("#' + raw_sheet_name + f'!A{target_excel_row}", {cnt_val})'
+                ws.write_formula(r_i + 1, u_col, formula, link_fmt, cnt_val)
 
     n_rows = len(out_df)
     start_cf = 2 if add_total else 1
@@ -1395,8 +1458,68 @@ def _write_styled_sheet(writer, wb, sheet_name, df, add_total=True, cpk_limit=5.
     ws.autofilter(0, 0, n_rows, len(out_df.columns) - 1)
 
 
-def export_excel_report(sheets_dict, cat_summary_df, zone_df, ro_df, month_df, alerts_df, route_audit_df, office_audit_df, cpk_limit=5.0, util_limit=60.0):
+def build_only_mcd_raw_data(sheets_dict, filtered_trips):
+    """Logically sorted Raw Data for Only MCD vehicles: Vehicle_No -> Date -> Route_Str -> Ref_Key."""
+    if "Only MCD" not in sheets_dict or filtered_trips.empty:
+        return pd.DataFrame(), {}
+    only_mcd_vehs = set(sheets_dict["Only MCD"]["Vehicle_No"].astype(str))
+    raw_sub = filtered_trips[
+        filtered_trips["Vehicle_No"].isin(only_mcd_vehs)
+        & filtered_trips["Type_Clean"].isin(MCD_TYPES)
+    ].copy()
+    if raw_sub.empty:
+        return pd.DataFrame(), {}
+
+    raw_sub = raw_sub.sort_values(
+        by=["Vehicle_No", "Date", "Route_Str", "Ref_Key"],
+        ascending=[True, True, True, True],
+    ).reset_index(drop=True)
+
+    keep_cols = [
+        "Vehicle_No",
+        "Date",
+        "Month_Label",
+        "Zone",
+        "Origin_RO",
+        "Origin_Branch",
+        "Type_Clean",
+        "Ref_Key",
+        "Route_Code",
+        "Route_Str",
+        "Trip_KM",
+        "Contract_Type",
+        "Raw_Cost",
+        "Carried_Weight",
+        "Capacity",
+        "Vendor_Name",
+    ]
+    keep_cols = [c for c in keep_cols if c in raw_sub.columns]
+    raw_sub = raw_sub[keep_cols]
+
+    # Map each Vehicle_No to its first Excel row (1-based header = row 1, so data starts at row 2)
+    jump_map = {}
+    for idx, v in enumerate(raw_sub["Vehicle_No"].astype(str)):
+        if v not in jump_map:
+            jump_map[v] = idx + 2
+    return raw_sub, jump_map
+
+
+def export_excel_report(
+    sheets_dict,
+    cat_summary_df,
+    zone_df,
+    ro_df,
+    month_df,
+    alerts_df,
+    route_audit_df,
+    office_audit_df,
+    filtered_trips,
+    cpk_limit=5.0,
+    util_limit=60.0,
+):
     output = io.BytesIO()
+    only_mcd_raw_df, raw_jump_map = build_only_mcd_raw_data(sheets_dict, filtered_trips)
+
     with pd.ExcelWriter(output, engine="xlsxwriter") as writer:
         wb = writer.book
         if not cat_summary_df.empty:
@@ -1411,7 +1534,20 @@ def export_excel_report(sheets_dict, cat_summary_df, zone_df, ro_df, month_df, a
             _write_styled_sheet(writer, wb, "Action_Alerts", alerts_df, True, cpk_limit, util_limit)
 
         for sheet_name, sdf in sheets_dict.items():
-            _write_styled_sheet(writer, wb, sheet_name, sdf, True, cpk_limit, util_limit)
+            _write_styled_sheet(
+                writer,
+                wb,
+                sheet_name,
+                sdf,
+                True,
+                cpk_limit,
+                util_limit,
+                raw_jump_map=raw_jump_map if sheet_name == "Only MCD" else None,
+                raw_sheet_name="Only_MCD_Raw_Data",
+            )
+
+        if not only_mcd_raw_df.empty:
+            _write_styled_sheet(writer, wb, "Only_MCD_Raw_Data", only_mcd_raw_df, False, cpk_limit, util_limit)
 
         if not route_audit_df.empty:
             route_audit_df.to_excel(writer, sheet_name="Route_KM_Audit", index=False)
@@ -1475,13 +1611,13 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
     st.subheader(f"Vehicle Detail: {vehicle_no} ({veh_row['Category']})")
 
     v_days = day_df[day_df["Vehicle_No"] == vehicle_no].sort_values("Date", ascending=False)
-    v_trips = trips_df[trips_df["Vehicle_No"] == vehicle_no].sort_values("Date", ascending=False)
+    v_trips = trips_df[trips_df["Vehicle_No"] == vehicle_no].sort_values(["Date", "Route_Str", "Ref_Key"], ascending=[True, True, True])
 
     tot_km = float(veh_row["Total_KMs"])
-    mcd_pct = (veh_row["MCD_KMs"] / tot_km * 100) if tot_km > 0 else 0
-    ofd_pct = (veh_row["OFD_KMs"] / tot_km * 100) if tot_km > 0 else 0
-    pkp_pct = (veh_row["Pickup_KMs"] / tot_km * 100) if tot_km > 0 else 0
-    col_pct = (veh_row["CoLoader_KMs"] / tot_km * 100) if tot_km > 0 else 0
+    mcd_pct = (float(veh_row.get("MCD_KMs", 0.0)) / tot_km * 100) if tot_km > 0 else 0
+    ofd_pct = (float(veh_row.get("OFD_KMs", 0.0)) / tot_km * 100) if tot_km > 0 else 0
+    pkp_pct = (float(veh_row.get("Pickup_KMs", 0.0)) / tot_km * 100) if tot_km > 0 else 0
+    col_pct = (float(veh_row.get("CoLoader_KMs", 0.0)) / tot_km * 100) if tot_km > 0 else 0
 
     st.info(
         f"**{vehicle_no}** ({veh_row['Zone']} / {veh_row['Origin_RO']} / {veh_row['Origin_Branch']}) ran **{int(veh_row['Working_Days'])} days** "
@@ -1892,7 +2028,7 @@ d1, d2 = st.columns(2)
 ts = datetime.now().strftime("%Y%m%d_%H%M%S")
 period_tag = "_".join(selected_months) if selected_months and len(selected_months) <= 2 else f"{len(selected_months)}Months"
 excel_bytes = export_excel_report(
-    sheets_dict, cat_summary_df, zone_df, ro_df, month_df, alerts_df, route_audit_df, office_audit_df, cpk_limit=cpk_limit, util_limit=util_limit
+    sheets_dict, cat_summary_df, zone_df, ro_df, month_df, alerts_df, route_audit_df, office_audit_df, filtered_trips, cpk_limit=cpk_limit, util_limit=util_limit
 )
 d1.download_button(
     f"Download Filtered Excel Report ({period_tag})",
