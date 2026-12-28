@@ -385,7 +385,7 @@ DEFAULT_BRANCH_PLACES = {
 }
 
 EXTRA_REF_COLS = {
-    "Running_Band", "Primary_Route", "Primary_RouteCode", "All_Routes_Operated",
+    "Primary_Route", "Primary_RouteCode", "All_Routes_Operated",
     "Carried_Weight", "Total_Capacity", "Unmapped_Trips", "Types_Operated",
     "Vendor_Name", "Category",
 }
@@ -1451,12 +1451,12 @@ def build_feeder_report(
         + month_km_cols
         + [
             "MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs",
-            "Total_KMs", "Avg_KM_Per_Day", "Per_Day_Cost", "Total_Cost",
+            "Total_KMs", "Avg_KM_Per_Day", "Running_Band", "Per_Day_Cost", "Total_Cost",
             "Cost_Per_KM", "Cost_Per_KG", "Utilization_%", "Action_Tag",
         ]
     )
     back_cols = [
-        "Running_Band", "Primary_Route", "Primary_RouteCode", "All_Routes_Operated",
+        "Primary_Route", "Primary_RouteCode", "All_Routes_Operated",
         "Carried_Weight", "Total_Capacity", "Unmapped_Trips", "Types_Operated",
         "Vendor_Name", "Category",
     ]
@@ -1835,6 +1835,138 @@ def export_single_vehicle_excel(v_uniq, v_days, v_trips):
 # =========================================================
 # 5. UI COMPONENTS
 # =========================================================
+
+RUNNING_BAND_ORDER = [
+    "0 KM (Check Route)",
+    "< 50 km/day",
+    "50-100 km/day",
+    "100-200 km/day",
+    "200+ km/day",
+]
+
+
+def build_column_config(df):
+    """Builds clean executive labels, currency/km formatting, progress bars, and pinned lead columns."""
+    cfg = {}
+    cols = list(df.columns)
+    pin_first = cols[0] if cols else None
+
+    for c in cols:
+        is_pin = (c == pin_first) or (c in {"Vehicle_No", "Category", "Zone", "Origin_RO", "Month"})
+        if c == "Vehicle_No":
+            cfg[c] = st.column_config.TextColumn("Vehicle No", pinned=True, width="medium")
+        elif c == "Category":
+            cfg[c] = st.column_config.TextColumn("Category", pinned=is_pin, width="medium")
+        elif c == "Zone":
+            cfg[c] = st.column_config.TextColumn("Zone", pinned=(c == pin_first), width="small")
+        elif c == "Origin_RO":
+            cfg[c] = st.column_config.TextColumn("Origin RO", pinned=(c == pin_first), width="small")
+        elif c == "Origin_Branch":
+            cfg[c] = st.column_config.TextColumn("Branch", width="small")
+        elif c == "Contract_Type":
+            cfg[c] = st.column_config.TextColumn("Contract Type", width="medium")
+        elif c == "ContractCost":
+            cfg[c] = st.column_config.NumberColumn("Contract Cost", format="₹%,.0f", width="small")
+        elif c == "Vehicles":
+            cfg[c] = st.column_config.NumberColumn("Vehicles", format="%,d", width="small")
+        elif c == "Working_Days":
+            cfg[c] = st.column_config.NumberColumn("Days", format="%,d", width="small")
+        elif c == "Total_Trips":
+            cfg[c] = st.column_config.NumberColumn("Trips", format="%,d", width="small")
+        elif c == "Unique_Routes_Count":
+            cfg[c] = st.column_config.NumberColumn("Unique Routes", format="%,d", width="small")
+        elif c == "Route_Pattern":
+            cfg[c] = st.column_config.TextColumn("Pattern", width="small")
+        elif c == "Total_KMs":
+            cfg[c] = st.column_config.NumberColumn("Total KM", format="%,.1f km", width="medium")
+        elif c == "Avg_KM_Per_Day":
+            cfg[c] = st.column_config.NumberColumn("Avg KM/Day", format="%.1f km", width="small")
+        elif c == "Running_Band":
+            cfg[c] = st.column_config.TextColumn("KM Band", width="medium")
+        elif c == "Per_Day_Cost":
+            cfg[c] = st.column_config.NumberColumn("Cost/Day", format="₹%,.0f", width="small")
+        elif c == "Total_Cost":
+            cfg[c] = st.column_config.NumberColumn("Total Cost", format="₹%,.0f", width="medium")
+        elif c == "Cost_Per_KM":
+            cfg[c] = st.column_config.NumberColumn("₹ / KM", format="₹%.2f", width="small")
+        elif c == "Cost_Per_KG":
+            cfg[c] = st.column_config.NumberColumn("₹ / KG", format="₹%.2f", width="small")
+        elif c == "Utilization_%":
+            cfg[c] = st.column_config.ProgressColumn("Util %", format="%.1f%%", min_value=0, max_value=100, width="small")
+        elif c == "KM_Share_%":
+            cfg[c] = st.column_config.ProgressColumn("KM Share", format="%.1f%%", min_value=0, max_value=100, width="small")
+        elif c == "Action_Tag":
+            cfg[c] = st.column_config.TextColumn("Action / Status", width="medium")
+        elif c == "Alert_Reason":
+            cfg[c] = st.column_config.TextColumn("Alert Reason", width="large")
+        elif c == "Day_Cost":
+            cfg[c] = st.column_config.NumberColumn("Day Cost", format="₹%,.0f", width="small")
+        elif c == "Trip_KM":
+            cfg[c] = st.column_config.NumberColumn("Trip KM", format="%.1f km", width="small")
+        elif c == "Per_Trip_KM":
+            cfg[c] = st.column_config.NumberColumn("Per Trip KM", format="%.1f km", width="small")
+        elif c == "Total_KM":
+            cfg[c] = st.column_config.NumberColumn("Total KM", format="%,.1f km", width="small")
+        elif c == "Route_Str":
+            cfg[c] = st.column_config.TextColumn("Route", width="large")
+        elif str(c).endswith("_KMs"):
+            lbl = str(c).replace("_KMs", " KM")
+            cfg[c] = st.column_config.NumberColumn(lbl, format="%,.0f", width="small")
+    return cfg
+
+
+def style_executive_df(df, has_total_row=True, cpk_limit=5.0, util_limit=60.0):
+    """Applies clean visual highlights (Grand Total row, red alerts, status badges) without slowing down."""
+    if df.empty or len(df) > 2500:
+        return df
+
+    def _row_style(row):
+        styles = [""] * len(row)
+        if has_total_row and row.name == 0:
+            return ["background-color: rgba(31, 78, 120, 0.28); font-weight: 700; border-bottom: 2px solid #4A90E2;"] * len(row)
+
+        for idx, col in enumerate(row.index):
+            val = row[col]
+            if col == "Cost_Per_KG" and isinstance(val, (int, float, np.number)) and val > cpk_limit:
+                styles[idx] = "background-color: rgba(220, 53, 69, 0.25); color: #FF6B6B; font-weight: 700;"
+            elif col == "Utilization_%" and isinstance(val, (int, float, np.number)) and 0 < val < util_limit:
+                styles[idx] = "background-color: rgba(220, 53, 69, 0.22); color: #FF6B6B; font-weight: 700;"
+            elif col == "Action_Tag":
+                s = str(val)
+                if s == "Optimal":
+                    styles[idx] = "background-color: rgba(40, 167, 69, 0.20); color: #4CD964; font-weight: 600;"
+                elif "Club" in s or "0 KM" in s or "High Cost" in s:
+                    styles[idx] = "background-color: rgba(220, 53, 69, 0.22); color: #FF6B6B; font-weight: 600;"
+                elif "Multi-Route" in s or "Low Running" in s:
+                    styles[idx] = "background-color: rgba(255, 193, 7, 0.20); color: #FFD166; font-weight: 600;"
+            elif col == "Running_Band":
+                s = str(val)
+                if s == "0 KM (Check Route)":
+                    styles[idx] = "color: #FF6B6B; font-weight: 600;"
+                elif s == "< 50 km/day":
+                    styles[idx] = "color: #FFD166; font-weight: 600;"
+                elif s in {"100-200 km/day", "200+ km/day"}:
+                    styles[idx] = "color: #4CD964; font-weight: 600;"
+        return styles
+
+    return df.style.apply(_row_style, axis=1)
+
+
+def render_pretty_table(df, has_total_row=True, cpk_limit=5.0, util_limit=60.0, height=None, selectable=False, key=None):
+    """Unified executive table renderer for Streamlit."""
+    styled = style_executive_df(df, has_total_row=has_total_row, cpk_limit=cpk_limit, util_limit=util_limit)
+    cfg = build_column_config(df)
+    kwargs = {"width": "stretch", "hide_index": True, "column_config": cfg}
+    if height is not None:
+        kwargs["height"] = height
+    if selectable:
+        kwargs["on_select"] = "rerun"
+        kwargs["selection_mode"] = "single-row"
+    if key is not None:
+        kwargs["key"] = key
+    return st.dataframe(styled, **kwargs)
+
+
 def render_story_section(sdf, tab_label, low_km_limit):
     total_v = len(sdf)
     tot_km = sdf["Total_KMs"].sum()
@@ -1864,7 +1996,7 @@ def render_story_section(sdf, tab_label, low_km_limit):
     with b2:
         st.caption("Top 5 Highest Running Vehicles (Total KMs)")
         top5 = sdf.nlargest(5, "Total_KMs")[["Vehicle_No", "Origin_RO", "Working_Days", "Unique_Routes_Count", "Total_KMs", "Avg_KM_Per_Day"]]
-        st.dataframe(top5, width="stretch", hide_index=True, height=200)
+        render_pretty_table(top5, has_total_row=False, height=200)
 
 
 def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
@@ -1897,7 +2029,7 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
         if not v_uniq.empty:
             v_uniq_show = v_uniq.copy()
             v_uniq_show["KM_Share_%"] = np.where(tot_km > 0, (v_uniq_show["Total_KM"] / tot_km * 100).round(1), 0.0)
-            st.dataframe(v_uniq_show, width="stretch", hide_index=True)
+            render_pretty_table(v_uniq_show, has_total_row=False)
         else:
             st.info("No mapped routes found for this vehicle.")
     with t2:
@@ -1906,7 +2038,7 @@ def render_vehicle_drilldown(vehicle_no, veh_row, day_df, trips_df):
             day_cols += ["Routes_Run", "Types_Used"]
         if veh_row.get("Category") != "Only MCD":
             day_cols += ["MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs"]
-        st.dataframe(v_days[day_cols], width="stretch", hide_index=True)
+        render_pretty_table(v_days[day_cols], has_total_row=False)
     with t3:
         v_trips_show = v_trips.rename(columns={"Raw_Cost": "ContractCost"})
         st.dataframe(
@@ -2079,13 +2211,24 @@ def main():
         """
         <style>
         div[data-testid="stMetric"] {
-            background-color: rgba(31, 78, 120, 0.08);
-            border: 1px solid rgba(31, 78, 120, 0.22);
-            border-radius: 10px;
-            padding: 10px 14px;
+            background: linear-gradient(135deg, rgba(31, 78, 120, 0.14), rgba(31, 78, 120, 0.05));
+            border: 1px solid rgba(74, 144, 226, 0.28);
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
         }
-        div[data-testid="stMetricLabel"] { font-size: 0.85rem; font-weight: 600; }
-        div[data-testid="stMetricValue"] { font-size: 1.35rem; font-weight: 700; }
+        div[data-testid="stMetricLabel"] { font-size: 0.84rem; font-weight: 600; opacity: 0.9; }
+        div[data-testid="stMetricValue"] { font-size: 1.38rem; font-weight: 700; }
+        div[data-testid="stDataFrame"] {
+            border: 1px solid rgba(74, 144, 226, 0.25);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        button[data-baseweb="tab"] {
+            font-weight: 600;
+            padding: 8px 14px;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -2298,7 +2441,12 @@ def main():
     ro_pool = trips_df[trips_df["Zone"].isin(zone_filter)] if zone_filter else trips_df
     ro_filter = r1c4.multiselect("Origin RO", options=sorted(ro_pool["Origin_RO"].dropna().unique().tolist()))
     search_veh = r1c5.text_input("Search Vehicle No", "").strip().upper()
-    contract_filter = st.multiselect("Contract Type (Blank = All)", options=sorted(trips_df["Contract_Type"].dropna().unique().tolist()))
+    r2c1, r2c2 = st.columns([1.2, 1.2])
+    contract_filter = r2c1.multiselect("Contract Type (Blank = All)", options=sorted(trips_df["Contract_Type"].dropna().unique().tolist()))
+    running_band_filter = r2c2.multiselect(
+        "Running Band — KM/Day Filter (Blank = All)",
+        options=RUNNING_BAND_ORDER,
+    )
     st.divider()
 
     # Memoize report aggregation in session_state so row clicks / radio changes are INSTANT (<0.1s)!
@@ -2350,6 +2498,22 @@ def main():
         st.session_state.pop("excel_mcd_bytes", None)
 
     sheets_dict, all_veh_df, day_df, cat_summary_df, zone_df, ro_df, month_df, filtered_trips, alerts_df = st.session_state["report_bundle"]
+
+    if running_band_filter and not all_veh_df.empty:
+        all_veh_df = all_veh_df[all_veh_df["Running_Band"].isin(running_band_filter)].reset_index(drop=True)
+        sheets_dict = {k: v[v["Running_Band"].isin(running_band_filter)].reset_index(drop=True) for k, v in sheets_dict.items()}
+        sheets_dict = {k: v for k, v in sheets_dict.items() if not v.empty}
+        if not alerts_df.empty and "Running_Band" in alerts_df.columns:
+            alerts_df = alerts_df[alerts_df["Running_Band"].isin(running_band_filter)].reset_index(drop=True)
+        # Keep Excel downloads in sync with Running_Band filter
+        if st.session_state.get("last_rb_filter") != tuple(running_band_filter):
+            st.session_state.pop("excel_complete_bytes", None)
+            st.session_state.pop("excel_mcd_bytes", None)
+            st.session_state["last_rb_filter"] = tuple(running_band_filter)
+    elif st.session_state.get("last_rb_filter"):
+        st.session_state.pop("excel_complete_bytes", None)
+        st.session_state.pop("excel_mcd_bytes", None)
+        st.session_state["last_rb_filter"] = ()
 
     if search_veh and not all_veh_df.empty:
         all_veh_df = all_veh_df[all_veh_df["Vehicle_No"].str.contains(search_veh, na=False)]
@@ -2432,16 +2596,16 @@ def main():
         st.subheader("Ready-to-Send Summary (Copy for Mail / WhatsApp)")
         st.code(generate_summary_text(all_veh_df, cat_summary_df, zone_df, month_df, selected_months, cpk_limit, util_limit, low_km_limit), language=None)
         st.subheader("1. Category-wise Summary")
-        st.dataframe(add_top_grand_total_row(cat_summary_df, "GRAND TOTAL"), width="stretch", hide_index=True)
+        render_pretty_table(add_top_grand_total_row(cat_summary_df, "GRAND TOTAL"), has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit)
         c_l, c_r = st.columns(2)
         with c_l:
             st.subheader("2. Zone-wise Summary")
-            st.dataframe(add_top_grand_total_row(zone_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=250)
+            render_pretty_table(add_top_grand_total_row(zone_df, "GRAND TOTAL"), has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit, height=250)
             st.subheader("3. RO-wise Summary")
-            st.dataframe(add_top_grand_total_row(ro_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=320)
+            render_pretty_table(add_top_grand_total_row(ro_df, "GRAND TOTAL"), has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit, height=320)
         with c_r:
             st.subheader("4. Month-wise Trend")
-            st.dataframe(add_top_grand_total_row(month_df, "GRAND TOTAL"), width="stretch", hide_index=True, height=220)
+            render_pretty_table(add_top_grand_total_row(month_df, "GRAND TOTAL"), has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit, height=220)
             if len(month_df) > 1:
                 st.caption("Month-wise KM Split")
                 st.bar_chart(month_df.set_index("Month")[["MCD_KMs", "OFD_KMs", "Pickup_KMs", "CoLoader_KMs"]], height=260)
@@ -2481,15 +2645,15 @@ def main():
 
             selected_veh = None
             try:
-                event = st.dataframe(
-                    display_df, width="stretch", height=460, hide_index=True,
-                    on_select="rerun", selection_mode="single-row", key=f"tbl_{name}",
+                event = render_pretty_table(
+                    display_df, has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit,
+                    height=470, selectable=True, key=f"tbl_{name}",
                 )
                 selected_rows = event.selection.rows if event and hasattr(event, "selection") else []
                 if selected_rows and selected_rows[0] > 0 and (selected_rows[0] - 1) < len(view_sdf):
                     selected_veh = view_sdf.iloc[selected_rows[0] - 1]["Vehicle_No"]
             except TypeError:
-                st.dataframe(display_df, width="stretch", height=460, hide_index=True)
+                render_pretty_table(display_df, has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit, height=470)
 
             pick_options = ["(Select Vehicle to Open Unique Routes)"] + view_sdf["Vehicle_No"].tolist()
             default_idx = pick_options.index(selected_veh) if selected_veh in pick_options else 0
@@ -2506,7 +2670,7 @@ def main():
         if alerts_df.empty:
             st.success("No alert vehicles under current thresholds.")
         else:
-            st.dataframe(add_top_grand_total_row(filter_display_columns(alerts_df, show_extra=show_extra_cols, keep_category=True), "ALERT TOTAL"), width="stretch", hide_index=True, height=480)
+            render_pretty_table(add_top_grand_total_row(filter_display_columns(alerts_df, show_extra=show_extra_cols, keep_category=True), "ALERT TOTAL"), has_total_row=True, cpk_limit=cpk_limit, util_limit=util_limit, height=480)
 
     with tabs[-2]:
         chk_cnt = int(route_audit_df["Status"].str.startswith("Check Route").sum()) if not route_audit_df.empty else 0
