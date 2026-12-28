@@ -532,7 +532,7 @@ def geocode_place_query(query, provider="osrm", google_api_key=""):
             r = requests.get(
                 "https://maps.googleapis.com/maps/api/geocode/json",
                 params={"address": q, "key": google_api_key},
-                timeout=8,
+                timeout=4,
             ).json()
             if r.get("status") == "OK":
                 loc = r["results"][0]["geometry"]["location"]
@@ -545,7 +545,7 @@ def geocode_place_query(query, provider="osrm", google_api_key=""):
             "https://nominatim.openstreetmap.org/search",
             params={"q": q, "format": "json", "limit": 1, "countrycodes": "in"},
             headers={"User-Agent": "FeederRouteTool/1.0"},
-            timeout=8,
+            timeout=4,
         ).json()
         if r:
             return float(r[0]["lat"]), float(r[0]["lon"])
@@ -603,7 +603,7 @@ def geocode_missing_offices(office_map, codes_needed, provider="osrm", google_ap
             if _is_valid_india_coord(lat, lng):
                 break
             if provider != "google":
-                time.sleep(0.6)
+                time.sleep(0.2)
 
         if _is_valid_india_coord(lat, lng):
             if not info:
@@ -653,7 +653,7 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key=""):
                     "mode": "driving",
                     "key": google_api_key,
                 },
-                timeout=8,
+                timeout=4,
             ).json()
             if r.get("status") == "OK":
                 meters = r["routes"][0]["legs"][0]["distance"]["value"]
@@ -664,7 +664,7 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key=""):
     if provider in {"osrm", "google"}:
         try:
             url = f"http://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=false"
-            r = requests.get(url, timeout=8).json()
+            r = requests.get(url, timeout=4).json()
             if r.get("code") == "Ok" and r.get("routes"):
                 meters = r["routes"][0]["distance"]
                 return a, b, round(meters / 1000.0, 2), "OSRM"
@@ -803,9 +803,9 @@ def auto_detect_schema(df, mcd_lookup_df=None):
         "date": _find_col(cols, ["Date", "Trip Date", "Manifest Date", "Vehicle Date", "Run Date", "MCD_StartDate"]),
         "vehicle": _find_col(cols, ["Vehicle No", "VehicleNo", "Vehicle Number", "Reg No"]),
         "type": _find_col(cols, ["Type", "Vehicle Type", "Movement Type", "Service Type"]),
-        "ref": _find_col(cols, ["Ref", "Ref No", "RefNo", "Reference", "ReferenceNo", "Reference No", "MasterCDNo", "MCDNo", "MCD No", "Document No", "Doc No", "TripRef", "Trip Ref", "CDNo"]),
+        "ref": _find_col(cols, ["RefNumber", "Ref Number", "Ref", "Ref No", "RefNo", "Reference", "ReferenceNo", "Reference No", "MasterCDNo", "MCDNo", "MCD No", "Document No", "Doc No", "TripRef", "Trip Ref", "CDNo"]),
         "contract_type": _find_col(cols, ["Contract Type", "ContractType", "ContractTypeDesc", "Billing Type", "Rate Type"]),
-        "cost": _find_col(cols, ["Cost", "Vehicle Cost", "VehicleCost", "tripcost", "Trip Cost", "TripCost", "Amount", "Total Amount", "TotalAmount", "Freight", "Total Cost", "TotalCost", "Rate", "Fixed Cost", "FixedCost", "Hire Cost", "HireCost", "Net Amount", "NetAmount", "Bill Amount", "BillAmount", "Charges", "Total Charges", "Contract Amount", "ContractAmount", "Monthly Cost", "MonthlyCost"]),
+        "cost": _find_col(cols, ["ContractCost", "Contract Cost", "Cost", "Vehicle Cost", "VehicleCost", "tripcost", "Trip Cost", "TripCost", "Amount", "Total Amount", "TotalAmount", "Freight", "Total Cost", "TotalCost", "Rate", "Fixed Cost", "FixedCost", "Hire Cost", "HireCost", "Net Amount", "NetAmount", "Bill Amount", "BillAmount", "Charges", "Total Charges", "Contract Amount", "ContractAmount", "Monthly Cost", "MonthlyCost"]),
         "route": _find_col(cols, ["Route", "Route Name"]),
         "routecode": _find_col(cols, ["RouteCode", "Route Code"]),
         "origin": _find_col(cols, ["Origin", "Origin Branch", "From Branch", "Origin Code", "MCD_FromBranch"]),
@@ -946,17 +946,20 @@ def enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df):
 
 def attach_route_kms(df, office_map, branch_map, ro_zone_map, route_km_map, route_mapped_map):
     df = df.copy()
-    # 1. Exact Branch -> RO & Zone from Ro & Branch Master (highest priority)
+    # Always extract Starting Origin from Route_Str first if Origin_Branch is blank
+    first_stop = df["Route_Str"].astype(str).str.split(r"[-/>|,→]+").str[0].str.strip().str.upper().replace({"NAN": "", "NONE": ""})
+    df["Origin_Branch"] = np.where(df["Origin_Branch"].astype(str).str.strip().ne(""), df["Origin_Branch"].astype(str).str.strip().str.upper(), first_stop)
+
+    # 1. Exact VLOOKUP: Starting Origin -> Ro & Branch Master (highest priority)
     bm_ro = df["Origin_Branch"].map(lambda x: branch_map.get(x, ("", ""))[0])
     bm_zone = df["Origin_Branch"].map(lambda x: branch_map.get(x, ("", ""))[1])
 
-    # Fallback RO from MCD / Raw / OfficeMaster
+    # Fallback RO from OfficeMaster -> MCD -> Raw
     om_ro = df["Origin_Branch"].map(lambda x: office_map.get(x, {}).get("ro", ""))
-    df["Origin_RO"] = np.where(bm_ro.ne(""), bm_ro, df["Origin_RO"])
-    df["Origin_RO"] = np.where(df["Origin_RO"].eq(""), om_ro, df["Origin_RO"])
+    df["Origin_RO"] = np.where(bm_ro.ne(""), bm_ro, np.where(om_ro.ne(""), om_ro, df["Origin_RO"]))
     df["Origin_RO"] = np.where(df["Origin_RO"].eq(""), "UNMAPPED", df["Origin_RO"])
 
-    # Zone from Ro & Branch Master -> RO map -> Raw/MCD
+    # Zone from Ro & Branch Master VLOOKUP -> RO map -> MCD/Raw
     ro_z = df["Origin_RO"].map(lambda x: ro_zone_map.get(x, ""))
     df["Zone"] = np.where(bm_zone.ne(""), bm_zone, np.where(ro_z.ne(""), ro_z, df["Zone"]))
     df["Zone"] = np.where(df["Zone"].eq(""), "UNMAPPED", df["Zone"])
@@ -1744,37 +1747,33 @@ data_sig = (
     col_map["route"],
 )
 
-if st.button("Run Report & Calculate Road KMs", type="primary") or (
-    "trips_df" in st.session_state and st.session_state.get("data_sig") == data_sig
-):
-    if st.session_state.get("data_sig") != data_sig or "trips_df" not in st.session_state:
-        with st.spinner("Matching Ref -> MasterCDNo & preparing unique routes..."):
-            enriched_df, matched_cnt, mcd_total = enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df)
-            if enriched_df.empty:
-                st.warning("Selected 5 Feeder Types ke liye koi rows nahi mili.")
-                st.stop()
-            unique_routes = [r for r in enriched_df["Route_Str"].dropna().unique().tolist() if str(r).strip() != ""]
+force_recalc = st.sidebar.button("Recalculate Road KMs")
 
-        pbar = st.progress(0.0, text=f"Calculating road KMs for {len(unique_routes):,} unique routes...")
-        route_km_map, route_mapped_map, route_audit_df, updated_cache = compute_unique_route_distances(
-            unique_routes,
-            office_map,
-            provider=provider,
-            google_api_key=google_key,
-            external_cache=ext_cache,
-            progress_cb=lambda p: pbar.progress(p, text=f"Calculating road KMs... {int(p * 100)}%"),
-        )
-        pbar.empty()
+if force_recalc or st.session_state.get("data_sig") != data_sig or "trips_df" not in st.session_state:
+    with st.spinner("Auto-matching RefNumber -> MasterCDNo & Starting Origin -> RO/Zone..."):
+        enriched_df, matched_cnt, mcd_total = enrich_with_mcd_lookup(raw_df, col_map, mcd_lookup_df)
+        if enriched_df.empty:
+            st.warning("Selected 5 Feeder Types ke liye koi rows nahi mili.")
+            st.stop()
+        unique_routes = [r for r in enriched_df["Route_Str"].dropna().unique().tolist() if str(r).strip() != ""]
 
-        trips_df = attach_route_kms(enriched_df, office_map, branch_map, ro_zone_map, route_km_map, route_mapped_map)
-        st.session_state["trips_df"] = trips_df
-        st.session_state["route_audit_df"] = route_audit_df
-        st.session_state["updated_cache"] = updated_cache
-        st.session_state["mcd_match_info"] = (matched_cnt, mcd_total)
-        st.session_state["data_sig"] = data_sig
-else:
-    st.info("Files load ho gayi hain. Ab **Run Report & Calculate Road KMs** dabao — uske baad sab filters instant auto-refresh honge.")
-    st.stop()
+    pbar = st.progress(0.0, text=f"Calculating road KMs for {len(unique_routes):,} unique routes...")
+    route_km_map, route_mapped_map, route_audit_df, updated_cache = compute_unique_route_distances(
+        unique_routes,
+        office_map,
+        provider=provider,
+        google_api_key=google_key,
+        external_cache=ext_cache,
+        progress_cb=lambda p: pbar.progress(p, text=f"Calculating road KMs... {int(p * 100)}%"),
+    )
+    pbar.empty()
+
+    trips_df = attach_route_kms(enriched_df, office_map, branch_map, ro_zone_map, route_km_map, route_mapped_map)
+    st.session_state["trips_df"] = trips_df
+    st.session_state["route_audit_df"] = route_audit_df
+    st.session_state["updated_cache"] = updated_cache
+    st.session_state["mcd_match_info"] = (matched_cnt, mcd_total)
+    st.session_state["data_sig"] = data_sig
 
 trips_df = st.session_state["trips_df"]
 route_audit_df = st.session_state["route_audit_df"]
