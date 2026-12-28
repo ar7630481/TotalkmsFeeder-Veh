@@ -465,8 +465,8 @@ def load_ro_branch_master_cached(file_bytes=None, file_path=None):
 
 @st.cache_data(show_spinner=False)
 def read_contract_files_cached(file_payloads, sheet_name="ContractVehicle_DetailReport"):
-    frames = []
-    for fname, fbytes in file_payloads:
+    def _read_one(item):
+        fname, fbytes = item
         bio = io.BytesIO(fbytes)
         if fname.lower().endswith(".csv"):
             df = pd.read_csv(bio, low_memory=False)
@@ -475,29 +475,39 @@ def read_contract_files_cached(file_payloads, sheet_name="ContractVehicle_Detail
             target_sheet = sheet_name if sheet_name in xls.sheet_names else xls.sheet_names[0]
             df = pd.read_excel(xls, sheet_name=target_sheet)
         df["_SourceFile"] = fname
-        frames.append(df)
+        return df
+
+    if len(file_payloads) <= 1:
+        frames = [_read_one(x) for x in file_payloads]
+    else:
+        with ThreadPoolExecutor(max_workers=min(4, len(file_payloads))) as ex:
+            frames = list(ex.map(_read_one, file_payloads))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 @st.cache_data(show_spinner=False)
 def read_mcd_lookup_cached(file_payloads):
     wanted_norm = {"mastercdno", "routecode", "route", "mcdfromzone", "mcdfromro", "mcdfrombranch", "lhtype"}
-    frames = []
-    for fname, fbytes in file_payloads:
+    def _read_one_mcd(item):
+        fname, fbytes = item
         bio = io.BytesIO(fbytes)
         if fname.lower().endswith(".csv"):
-            df = pd.read_csv(
+            return pd.read_csv(
                 bio,
                 usecols=lambda c: re.sub(r"[^a-z0-9]", "", str(c).lower()) in wanted_norm,
                 low_memory=False,
             )
-        else:
-            df = pd.read_excel(
-                bio,
-                usecols=lambda c: re.sub(r"[^a-z0-9]", "", str(c).lower()) in wanted_norm,
-            )
-        if not df.empty:
-            frames.append(df)
+        return pd.read_excel(
+            bio,
+            usecols=lambda c: re.sub(r"[^a-z0-9]", "", str(c).lower()) in wanted_norm,
+        )
+
+    if len(file_payloads) <= 1:
+        raw_frames = [_read_one_mcd(x) for x in file_payloads]
+    else:
+        with ThreadPoolExecutor(max_workers=min(4, len(file_payloads))) as ex:
+            raw_frames = list(ex.map(_read_one_mcd, file_payloads))
+    frames = [df for df in raw_frames if not df.empty]
 
     if not frames:
         return pd.DataFrame(columns=["MasterCDNo_Key", "MCD_Route", "MCD_RouteCode", "MCD_Zone", "MCD_RO", "MCD_Branch"])
@@ -940,73 +950,54 @@ def compute_unique_route_distances(unique_routes, office_map, provider="osrm", g
             if progress_cb:
                 progress_cb(1.0)
         elif provider == "apps_script" and apps_script_url:
-            # Batch POST to Google Apps Script (10 legs per call -> fast + reliable!)
-            batch_size = 10
+            # SUPERFAST Parallel Batch POST to Google Apps Script (6 workers x 15 legs = 90 legs in flight!)
+            batch_size = 15
+            batches = [leg_items[i : i + batch_size] for i in range(0, len(leg_items), batch_size)]
             done_count = 0
-            quota_hit = False
-            for start_i in range(0, len(leg_items), batch_size):
-                batch = leg_items[start_i : start_i + batch_size]
-                if quota_hit:
-                    for a, b, c1, c2 in batch:
-                        ra, rb, km, src = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
-                        cache[f"{ra}__{rb}"] = {"km": km, "source": src}
-                        est_fallbacks += 1
-                    done_count += len(batch)
-                    if progress_cb:
-                        progress_cb(min(1.0, done_count / total_legs))
-                    continue
 
+            def _run_batch(batch):
                 payload = {
                     "legs": [
                         {"id": f"{a}__{b}", "o": f"{c1[0]},{c1[1]}", "d": f"{c2[0]},{c2[1]}"}
                         for (a, b, c1, c2) in batch
                     ]
                 }
-                batch_ok = False
                 try:
-                    resp = session.post(apps_script_url.strip(), json=payload, timeout=25.0, allow_redirects=True)
+                    resp = session.post(apps_script_url.strip(), json=payload, timeout=22.0, allow_redirects=True)
                     if resp.status_code == 200:
                         rj = resp.json()
                         if rj.get("ok") and isinstance(rj.get("results"), dict):
-                            res_map = rj["results"]
-                            for a, b, c1, c2 in batch:
-                                k = f"{a}__{b}"
-                                km_val = res_map.get(k)
-                                if km_val is not None and float(km_val) > 0:
-                                    cache[k] = {"km": round(float(km_val), 2), "source": "Google Maps"}
-                                    cache_dirty = True
-                                    live_hits += 1
-                                else:
-                                    _, _, km_fb, src_fb = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
-                                    cache[k] = {"km": km_fb, "source": src_fb}
-                                    est_fallbacks += 1
-                            if rj.get("quota_exceeded"):
-                                quota_hit = True
-                            batch_ok = True
+                            return batch, rj["results"], bool(rj.get("quota_exceeded"))
                 except Exception:
-                    batch_ok = False
+                    pass
+                return batch, None, False
 
-                if not batch_ok:
-                    # Fallback to parallel GET for this batch
-                    with ThreadPoolExecutor(max_workers=4) as ex:
-                        futs = [
-                            ex.submit(_fetch_leg_km, a, b, c1, c2, "apps_script", "", apps_script_url, session, False)
-                            for (a, b, c1, c2) in batch
-                        ]
-                        for fut in as_completed(futs):
-                            ra, rb, km, src = fut.result()
-                            cache[f"{ra}__{rb}"] = {"km": km, "source": src}
-                            if src == "Google Maps":
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                futs = [ex.submit(_run_batch, b) for b in batches]
+                for fut in as_completed(futs):
+                    batch, res_map, _qhit = fut.result()
+                    if res_map is not None:
+                        for a, b, c1, c2 in batch:
+                            k = f"{a}__{b}"
+                            km_val = res_map.get(k)
+                            if km_val is not None and float(km_val) > 0:
+                                cache[k] = {"km": round(float(km_val), 2), "source": "Google Maps"}
                                 cache_dirty = True
                                 live_hits += 1
                             else:
+                                _, _, km_fb, src_fb = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
+                                cache[k] = {"km": km_fb, "source": src_fb}
                                 est_fallbacks += 1
-                                if "quota" in src.lower() or "limit" in src.lower():
-                                    quota_hit = True
+                    else:
+                        # Instant fallback for failed batch so progress never stalls
+                        for a, b, c1, c2 in batch:
+                            ra, rb, km_fb, src_fb = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
+                            cache[f"{ra}__{rb}"] = {"km": km_fb, "source": src_fb}
+                            est_fallbacks += 1
 
-                done_count += len(batch)
-                if progress_cb:
-                    progress_cb(min(1.0, done_count / total_legs))
+                    done_count += len(batch)
+                    if progress_cb:
+                        progress_cb(min(1.0, done_count / total_legs))
         else:
             max_workers = 10
             done_count = 3 if (provider == "osrm" and total_legs > 5) else 0
