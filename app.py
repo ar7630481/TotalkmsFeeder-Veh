@@ -1883,6 +1883,8 @@ def build_column_config(df):
             cfg[c] = st.column_config.NumberColumn("Avg KM/Day", format="%.1f km", width="small")
         elif c == "Running_Band":
             cfg[c] = st.column_config.TextColumn("KM Band", width="medium")
+        elif c == "Types_Operated":
+            cfg[c] = st.column_config.TextColumn("Types Operated", width="medium")
         elif c == "Per_Day_Cost":
             cfg[c] = st.column_config.NumberColumn("Cost/Day", format="₹%,.0f", width="small")
         elif c == "Total_Cost":
@@ -2441,11 +2443,24 @@ def main():
     ro_pool = trips_df[trips_df["Zone"].isin(zone_filter)] if zone_filter else trips_df
     ro_filter = r1c4.multiselect("Origin RO", options=sorted(ro_pool["Origin_RO"].dropna().unique().tolist()))
     search_veh = r1c5.text_input("Search Vehicle No", "").strip().upper()
-    r2c1, r2c2 = st.columns([1.2, 1.2])
+    r2c1, r2c2, r2c3 = st.columns([1.0, 1.0, 1.2])
     contract_filter = r2c1.multiselect("Contract Type (Blank = All)", options=sorted(trips_df["Contract_Type"].dropna().unique().tolist()))
     running_band_filter = r2c2.multiselect(
         "Running Band — KM/Day Filter (Blank = All)",
         options=RUNNING_BAND_ORDER,
+    )
+    all_types_op_opts = sorted(
+        trips_df[["Vehicle_No", "Type_Clean"]]
+        .drop_duplicates()
+        .sort_values(["Vehicle_No", "Type_Clean"])
+        .groupby("Vehicle_No", sort=False)["Type_Clean"]
+        .agg(", ".join)
+        .unique()
+        .tolist()
+    )
+    types_operated_filter = r2c3.multiselect(
+        "Types Operated (Blank = All)",
+        options=all_types_op_opts,
     )
     st.divider()
 
@@ -2499,21 +2514,25 @@ def main():
 
     sheets_dict, all_veh_df, day_df, cat_summary_df, zone_df, ro_df, month_df, filtered_trips, alerts_df = st.session_state["report_bundle"]
 
+    post_filter_sig = (tuple(running_band_filter), tuple(types_operated_filter))
+    if st.session_state.get("last_post_filter") != post_filter_sig:
+        st.session_state.pop("excel_complete_bytes", None)
+        st.session_state.pop("excel_mcd_bytes", None)
+        st.session_state["last_post_filter"] = post_filter_sig
+
     if running_band_filter and not all_veh_df.empty:
         all_veh_df = all_veh_df[all_veh_df["Running_Band"].isin(running_band_filter)].reset_index(drop=True)
         sheets_dict = {k: v[v["Running_Band"].isin(running_band_filter)].reset_index(drop=True) for k, v in sheets_dict.items()}
         sheets_dict = {k: v for k, v in sheets_dict.items() if not v.empty}
         if not alerts_df.empty and "Running_Band" in alerts_df.columns:
             alerts_df = alerts_df[alerts_df["Running_Band"].isin(running_band_filter)].reset_index(drop=True)
-        # Keep Excel downloads in sync with Running_Band filter
-        if st.session_state.get("last_rb_filter") != tuple(running_band_filter):
-            st.session_state.pop("excel_complete_bytes", None)
-            st.session_state.pop("excel_mcd_bytes", None)
-            st.session_state["last_rb_filter"] = tuple(running_band_filter)
-    elif st.session_state.get("last_rb_filter"):
-        st.session_state.pop("excel_complete_bytes", None)
-        st.session_state.pop("excel_mcd_bytes", None)
-        st.session_state["last_rb_filter"] = ()
+
+    if types_operated_filter and not all_veh_df.empty:
+        all_veh_df = all_veh_df[all_veh_df["Types_Operated"].isin(types_operated_filter)].reset_index(drop=True)
+        sheets_dict = {k: v[v["Types_Operated"].isin(types_operated_filter)].reset_index(drop=True) for k, v in sheets_dict.items()}
+        sheets_dict = {k: v for k, v in sheets_dict.items() if not v.empty}
+        if not alerts_df.empty and "Types_Operated" in alerts_df.columns:
+            alerts_df = alerts_df[alerts_df["Types_Operated"].isin(types_operated_filter)].reset_index(drop=True)
 
     if search_veh and not all_veh_df.empty:
         all_veh_df = all_veh_df[all_veh_df["Vehicle_No"].str.contains(search_veh, na=False)]
