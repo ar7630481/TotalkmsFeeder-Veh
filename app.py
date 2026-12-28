@@ -778,7 +778,7 @@ def parse_route_stops(route_str):
     return clean
 
 
-def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None, skip_remote=False):
+def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", apps_script_url="", session=None, skip_remote=False):
     lat1, lng1 = c1
     lat2, lng2 = c2
     if abs(lat1 - lat2) < 0.0005 and abs(lng1 - lng2) < 0.0005:
@@ -787,6 +787,23 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
         return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Est Road (x{ROAD_EST_FACTOR})"
 
     http = session or requests
+    if provider == "apps_script" and apps_script_url:
+        try:
+            r = http.get(
+                apps_script_url.strip(),
+                params={"o": f"{lat1},{lng1}", "d": f"{lat2},{lng2}"},
+                timeout=12.0,
+                allow_redirects=True,
+            )
+            if r.status_code == 200:
+                data = r.json()
+                if data.get("ok") and float(data.get("km", 0)) > 0:
+                    return a, b, round(float(data["km"]), 2), "Google Maps"
+                err_txt = str(data.get("error", "Quota/Error"))[:35]
+                return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Script Err ({err_txt})"
+        except Exception:
+            pass
+
     if provider == "google" and google_api_key:
         # 1. Google Routes API v2 (new standard replacing legacy Directions API)
         try:
@@ -852,7 +869,7 @@ def _fetch_leg_km(a, b, c1, c2, provider="osrm", google_api_key="", session=None
     return a, b, _haversine_road_est(lat1, lng1, lat2, lng2), f"Est Road (x{ROAD_EST_FACTOR})"
 
 
-def compute_unique_route_distances(unique_routes, office_map, provider="osrm", google_api_key="", external_cache=None, route_overrides=None, progress_cb=None):
+def compute_unique_route_distances(unique_routes, office_map, provider="osrm", google_api_key="", apps_script_url="", external_cache=None, route_overrides=None, progress_cb=None):
     """
     Ultra-fast parallel road KM engine:
     - Uses built-in verified coordinates (0 Nominatim delays)
@@ -874,7 +891,7 @@ def compute_unique_route_distances(unique_routes, office_map, provider="osrm", g
             cached_entry = cache.get(leg_key) or cache.get(rev_key)
             if cached_entry:
                 src = cached_entry.get("source", "")
-                if provider == "google" and src != "Google Maps":
+                if provider in {"google", "apps_script"} and src != "Google Maps":
                     pass
                 elif src in {"OSRM Road", "Google Maps", "OSRM", "Same-Hub Est"}:
                     continue
@@ -902,7 +919,7 @@ def compute_unique_route_distances(unique_routes, office_map, provider="osrm", g
         if provider == "osrm" and total_legs > 5:
             probe_fail = 0
             for a, b, c1, c2 in leg_items[:3]:
-                ra, rb, km, src = _fetch_leg_km(a, b, c1, c2, provider=provider, google_api_key=google_key_safe(google_api_key), session=session, skip_remote=False)
+                ra, rb, km, src = _fetch_leg_km(a, b, c1, c2, provider=provider, google_api_key=google_key_safe(google_api_key), apps_script_url=apps_script_url, session=session, skip_remote=False)
                 cache[f"{ra}__{rb}"] = {"km": km, "source": src}
                 cache_dirty = True
                 if src == "OSRM Road" or src == "Same-Hub Est":
@@ -922,13 +939,81 @@ def compute_unique_route_distances(unique_routes, office_map, provider="osrm", g
                 est_fallbacks += 1
             if progress_cb:
                 progress_cb(1.0)
+        elif provider == "apps_script" and apps_script_url:
+            # Batch POST to Google Apps Script (10 legs per call -> fast + reliable!)
+            batch_size = 10
+            done_count = 0
+            quota_hit = False
+            for start_i in range(0, len(leg_items), batch_size):
+                batch = leg_items[start_i : start_i + batch_size]
+                if quota_hit:
+                    for a, b, c1, c2 in batch:
+                        ra, rb, km, src = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
+                        cache[f"{ra}__{rb}"] = {"km": km, "source": src}
+                        est_fallbacks += 1
+                    done_count += len(batch)
+                    if progress_cb:
+                        progress_cb(min(1.0, done_count / total_legs))
+                    continue
+
+                payload = {
+                    "legs": [
+                        {"id": f"{a}__{b}", "o": f"{c1[0]},{c1[1]}", "d": f"{c2[0]},{c2[1]}"}
+                        for (a, b, c1, c2) in batch
+                    ]
+                }
+                batch_ok = False
+                try:
+                    resp = session.post(apps_script_url.strip(), json=payload, timeout=25.0, allow_redirects=True)
+                    if resp.status_code == 200:
+                        rj = resp.json()
+                        if rj.get("ok") and isinstance(rj.get("results"), dict):
+                            res_map = rj["results"]
+                            for a, b, c1, c2 in batch:
+                                k = f"{a}__{b}"
+                                km_val = res_map.get(k)
+                                if km_val is not None and float(km_val) > 0:
+                                    cache[k] = {"km": round(float(km_val), 2), "source": "Google Maps"}
+                                    cache_dirty = True
+                                    live_hits += 1
+                                else:
+                                    _, _, km_fb, src_fb = _fetch_leg_km(a, b, c1, c2, provider="osrm", session=session, skip_remote=True)
+                                    cache[k] = {"km": km_fb, "source": src_fb}
+                                    est_fallbacks += 1
+                            if rj.get("quota_exceeded"):
+                                quota_hit = True
+                            batch_ok = True
+                except Exception:
+                    batch_ok = False
+
+                if not batch_ok:
+                    # Fallback to parallel GET for this batch
+                    with ThreadPoolExecutor(max_workers=4) as ex:
+                        futs = [
+                            ex.submit(_fetch_leg_km, a, b, c1, c2, "apps_script", "", apps_script_url, session, False)
+                            for (a, b, c1, c2) in batch
+                        ]
+                        for fut in as_completed(futs):
+                            ra, rb, km, src = fut.result()
+                            cache[f"{ra}__{rb}"] = {"km": km, "source": src}
+                            if src == "Google Maps":
+                                cache_dirty = True
+                                live_hits += 1
+                            else:
+                                est_fallbacks += 1
+                                if "quota" in src.lower() or "limit" in src.lower():
+                                    quota_hit = True
+
+                done_count += len(batch)
+                if progress_cb:
+                    progress_cb(min(1.0, done_count / total_legs))
         else:
             max_workers = 10
             done_count = 3 if (provider == "osrm" and total_legs > 5) else 0
             consec_est = 0
             with ThreadPoolExecutor(max_workers=max_workers) as ex:
                 futures = [
-                    ex.submit(_fetch_leg_km, a, b, c1, c2, provider, google_key_safe(google_api_key), session, False)
+                    ex.submit(_fetch_leg_km, a, b, c1, c2, provider, google_key_safe(google_api_key), apps_script_url, session, False)
                     for (a, b, c1, c2) in leg_items
                 ]
                 for fut in as_completed(futures):
@@ -1885,7 +1970,7 @@ def _resolve_stop_instant(raw_stop, office_map, pincode_coords, provider="osrm",
     return None, None, raw_stop, ""
 
 
-def render_live_distance_calculator(office_map, pincode_coords, leg_cache, provider="osrm", google_api_key=""):
+def render_live_distance_calculator(office_map, pincode_coords, leg_cache, provider="osrm", google_api_key="", apps_script_url=""):
     st.subheader("Live Road Distance Calculator (Hub / City / Pincode)")
     st.caption("All 339 OfficeMaster hubs + 365 branches built-in hain — instant road KM milega (zero 'Not Found').")
 
@@ -1955,10 +2040,10 @@ def render_live_distance_calculator(office_map, pincode_coords, leg_cache, provi
                 # Check leg cache first (0 ms!)
                 leg_k, rev_k = f"{r1}__{r2}", f"{r2}__{r1}"
                 cached_e = (leg_cache or {}).get(leg_k) or (leg_cache or {}).get(rev_k)
-                if cached_e and (provider != "google" or cached_e.get("source") == "Google Maps"):
+                if cached_e and (provider not in {"google", "apps_script"} or cached_e.get("source") == "Google Maps"):
                     km, src = float(cached_e["km"]), f"{cached_e['source']} (Cached)"
                 else:
-                    _, _, km, src = _fetch_leg_km(r1, r2, (lat1, lng1), (lat2, lng2), provider=provider, google_api_key=google_key_safe(google_api_key), session=session)
+                    _, _, km, src = _fetch_leg_km(r1, r2, (lat1, lng1), (lat2, lng2), provider=provider, google_api_key=google_key_safe(google_api_key), apps_script_url=apps_script_url, session=session)
                     if leg_cache is not None and src in {"OSRM Road", "Google Maps"}:
                         leg_cache[leg_k] = {"km": km, "source": src}
                 tot_km += km
@@ -1966,7 +2051,7 @@ def render_live_distance_calculator(office_map, pincode_coords, leg_cache, provi
                 pin_km = None
                 diff_km = 0.0
                 if compare_pin and pin_resolved[i][1] is not None and pin_resolved[i + 1][1] is not None:
-                    _, _, pkm, _ = _fetch_leg_km(f"P_{r1}", f"P_{r2}", (pin_resolved[i][1], pin_resolved[i][2]), (pin_resolved[i + 1][1], pin_resolved[i + 1][2]), provider=provider, google_api_key=google_key_safe(google_api_key), session=session)
+                    _, _, pkm, _ = _fetch_leg_km(f"P_{r1}", f"P_{r2}", (pin_resolved[i][1], pin_resolved[i][2]), (pin_resolved[i + 1][1], pin_resolved[i + 1][2]), provider=provider, google_api_key=google_key_safe(google_api_key), apps_script_url=apps_script_url, session=session)
                     pin_km = pkm
                     tot_pin_km += pkm
                     diff_km = round(km - pkm, 2)
@@ -2030,24 +2115,48 @@ def main():
         st.divider()
         st.header("2. Settings")
         secret_gkey = ""
+        secret_script_url = ""
         try:
             secret_gkey = st.secrets.get("GOOGLE_MAPS_API_KEY", "")
+            secret_script_url = st.secrets.get("GOOGLE_APPS_SCRIPT_URL", "")
         except Exception:
             secret_gkey = ""
+            secret_script_url = ""
 
-        default_radio_idx = 0 if secret_gkey else 1
+        if secret_script_url:
+            default_radio_idx = 0
+        elif secret_gkey:
+            default_radio_idx = 1
+        else:
+            default_radio_idx = 0
+
         routing_mode = st.radio(
             "Map Distance Source",
-            ["Google Maps API (0% Variance — Exact)", "Free OSRM (No Key — 5-15% Variance vs Google)"],
+            [
+                "Google Maps (Free Apps Script — 0% Variance)",
+                "Google Maps API Key (0% Variance)",
+                "Free OSRM (No Setup — 5-15% Variance)",
+            ],
             index=default_radio_idx,
         )
-        provider = "google" if "Google" in routing_mode else "osrm"
-        if provider == "google":
+        google_key = ""
+        apps_script_url = ""
+        if "Apps Script" in routing_mode:
+            provider = "apps_script"
+            apps_script_url = st.text_input(
+                "Google Apps Script Web App URL",
+                value=secret_script_url,
+                placeholder="https://script.google.com/macros/s/.../exec",
+            )
+            if not apps_script_url:
+                st.info("Bina card/billing ke exact Google Maps KM ke liye apna Apps Script Web App URL yahan paste karo (ya Streamlit Secrets mein `GOOGLE_APPS_SCRIPT_URL` save karo).")
+        elif "API Key" in routing_mode:
+            provider = "google"
             google_key = st.text_input("Google Maps API Key", value=secret_gkey, type="password")
             if not google_key:
-                st.warning("Exact Google Maps KM ke liye API Key daalo (ya Streamlit Secrets mein `GOOGLE_MAPS_API_KEY` save karo). Bina key ke Free OSRM/Est chalega.")
+                st.warning("API Key daalo ya Apps Script option use karo.")
         else:
-            google_key = ""
+            provider = "osrm"
 
         monthly_divisor = st.number_input("Fixed Per Month Divisor", min_value=1, max_value=31, value=26)
         cpk_limit = st.number_input("Red Mark: Cost/KG Above (₹)", min_value=1.0, value=5.0, step=0.5)
@@ -2076,7 +2185,7 @@ def main():
     if not data_files:
         st.info("Sidebar se **ContractVehicle_DetailReport** aur **MCD Data** (Excel/CSV/ZIP) upload karo.")
         with st.expander("Live Road Distance Calculator (Bina file upload ke bhi chalega)", expanded=True):
-            render_live_distance_calculator(office_map, pincode_coords, load_json_cache(CACHE_FILE), provider=provider, google_api_key=google_key)
+            render_live_distance_calculator(office_map, pincode_coords, load_json_cache(CACHE_FILE), provider=provider, google_api_key=google_key, apps_script_url=apps_script_url)
         st.stop()
 
     with st.spinner("Unpacking & reading files..."):
@@ -2131,7 +2240,7 @@ def main():
                 st.sidebar.success(f"Custom Route KM Overrides: {len(route_overrides):,}")
         except Exception:
             pass
-    data_sig = (tuple((n, len(b)) for n, b in contract_payloads), len(mcd_lookup_df), provider, bool(google_key), len(route_overrides), col_map["ref"], col_map["route"])
+    data_sig = (tuple((n, len(b)) for n, b in contract_payloads), len(mcd_lookup_df), provider, bool(google_key), apps_script_url.strip(), len(route_overrides), col_map["ref"], col_map["route"])
     force_recalc = st.sidebar.button("Recalculate Road KMs")
 
     if force_recalc or st.session_state.get("data_sig") != data_sig or "trips_df" not in st.session_state:
@@ -2144,7 +2253,7 @@ def main():
 
         pbar = st.progress(0.0, text=f"Calculating road KMs for {len(unique_routes):,} unique routes...")
         route_km_map, route_mapped_map, route_audit_df, updated_cache, km_stats = compute_unique_route_distances(
-            unique_routes, office_map, provider=provider, google_api_key=google_key,
+            unique_routes, office_map, provider=provider, google_api_key=google_key, apps_script_url=apps_script_url,
             external_cache=ext_cache, route_overrides=route_overrides, progress_cb=lambda p: pbar.progress(p, text=f"Calculating road KMs... {int(p * 100)}%"),
         )
         pbar.empty()
@@ -2399,7 +2508,7 @@ def main():
                 render_vehicle_drilldown(picked, veh_row, day_df, filtered_trips)
 
     with tabs[-4]:
-        render_live_distance_calculator(office_map, pincode_coords, updated_cache, provider=provider, google_api_key=google_key)
+        render_live_distance_calculator(office_map, pincode_coords, updated_cache, provider=provider, google_api_key=google_key, apps_script_url=apps_script_url)
 
     with tabs[-3]:
         st.subheader(f"Vehicles Needing Review ({len(alerts_df):,})")
